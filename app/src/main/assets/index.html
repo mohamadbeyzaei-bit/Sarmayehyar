@@ -17,6 +17,14 @@ button{background:#22c55e;color:#052e16;font-weight:bold;margin-top:16px}
 .result{font-size:22px;color:#4ade80;font-weight:bold;overflow-wrap:anywhere}
 .small{font-size:12px;color:#94a3b8}
 canvas{width:100%;height:180px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}
+th,td{padding:9px 5px;border-bottom:1px solid #303030;text-align:center;white-space:nowrap}
+th{color:#4ade80}
+.asset-row{border-bottom:1px solid #303030;padding:10px 0}
+.asset-row strong{color:#4ade80}
+textarea{width:100%;min-height:110px;background:#202020;color:#fff;border:1px solid #444;border-radius:9px;padding:10px;font-family:monospace}
+.secondary{background:#374151;color:white}
+
 </style>
 </head>
 <body>
@@ -67,6 +75,35 @@ canvas{width:100%;height:180px}
 </div>
 
 <div class="card">
+<h3>عملکرد ماه‌به‌ماه</h3>
+<p class="small">بر اساس سرمایه، نرخ سود و واریزی‌هایی که در محاسبه‌گر وارد کرده‌ای.</p>
+<div style="overflow-x:auto"><table><thead><tr><th>ماه</th><th>واریزی</th><th>سود ماه</th><th>موجودی پایان ماه</th></tr></thead><tbody id="monthlyRows"></tbody></table></div>
+<p>بازده کل نسبت به سرمایه و واریزی‌ها</p><div class="result" id="returnPercent">—</div>
+<p>میانگین سود ماهانه (مبلغ)</p><div class="result" id="averageProfit">—</div>
+</div>
+
+<div class="card">
+<h3>سبد دارایی‌های من</h3>
+<p class="small">ارزش روز هر دارایی را دستی ثبت کن؛ این بخش جدا از محاسبه‌گر سود است.</p>
+<label>نوع دارایی</label>
+<select id="assetType"><option>صندوق درآمد ثابت</option><option>سهام</option><option>طلا</option><option>وجه نقد</option><option>ارز</option><option>سایر</option></select>
+<label>نام دارایی (مثلاً تضمین یا عیار)</label><input id="assetName" placeholder="نام دارایی">
+<label>ارزش فعلی (تومان)</label><input id="assetAmount" type="number" min="0" placeholder="مثلاً 100000000">
+<button onclick="addAsset()">ثبت دارایی</button>
+<p>مجموع ارزش سبد</p><div class="result" id="portfolioTotal">۰ تومان</div>
+<div id="assetList"></div>
+</div>
+
+<div class="card">
+<h3>پشتیبان‌گیری و بازیابی</h3>
+<p class="small">برای انتقال اطلاعات به گوشی دیگر، نسخه پشتیبان بساز و متن آن را کپی و در جای امن نگهداری کن.</p>
+<button onclick="makeBackup()">ساخت نسخه پشتیبان</button>
+<textarea id="backupText" placeholder="متن پشتیبان اینجا نمایش داده می‌شود..."></textarea>
+<button class="secondary" onclick="copyBackup()">کپی متن پشتیبان</button>
+<button class="secondary" onclick="restoreBackup()">بازیابی از متن بالا</button>
+</div>
+
+<div class="card">
 <h3>نمودار رشد سرمایه</h3>
 <canvas id="chart" width="600" height="260"></canvas>
 </div>
@@ -100,6 +137,16 @@ function calculate(save){
  $('principal').textContent=fmt(paid);
  $('profit').textContent=fmt(p);
  $('total').textContent=fmt(balance);
+ $('returnPercent').textContent=(paid>0?(p/paid*100):0).toFixed(2)+'٪';
+ $('averageProfit').textContent=fmt(m>0?p/m:0);
+ let rows='',monthBalance=c;
+ for(let k=1;k<=Math.min(m,120);k++){
+  const before=monthBalance;
+  const monthProfit=compound?before*r:c*r;
+  monthBalance+=monthProfit+d;
+  rows+='<tr><td>'+k.toLocaleString('fa-IR')+'</td><td>'+fmt(d)+'</td><td>'+fmt(monthProfit)+'</td><td>'+fmt(monthBalance)+'</td></tr>';
+ }
+ $('monthlyRows').innerHTML=rows||'<tr><td colspan="4">مدت سرمایه‌گذاری را وارد کن.</td></tr>';
  $('assetValue').textContent=fmt(balance);
  $('investedValue').textContent=fmt(paid);
  const project=months=>{
@@ -140,6 +187,50 @@ function draw(points){
  ctx.fillText('سرمایه در طول زمان',12,22);
 }
 
+
+let assets=[];
+try{assets=JSON.parse(localStorage.getItem('sarmayehyar_assets')||'[]')}catch(e){assets=[]}
+function saveAssets(){localStorage.setItem('sarmayehyar_assets',JSON.stringify(assets));renderAssets()}
+function addAsset(){
+ const name=$('assetName').value.trim(),amount=Number($('assetAmount').value);
+ if(!name||!Number.isFinite(amount)||amount<=0){alert('نام و ارزش معتبر وارد کن.');return}
+ assets.push({id:Date.now()+Math.random(),type:$('assetType').value,name,amount});
+ $('assetName').value='';$('assetAmount').value='';saveAssets();
+}
+function removeAsset(id){assets=assets.filter(a=>a.id!==id);saveAssets()}
+function renderAssets(){
+ const total=assets.reduce((s,a)=>s+a.amount,0);
+ $('portfolioTotal').textContent=fmt(total);
+ $('assetList').innerHTML=assets.length?assets.map(a=>
+  '<div class="asset-row"><strong>'+escapeText(a.name)+'</strong> · '+escapeText(a.type)+
+  '<br>'+fmt(a.amount)+' · '+(total?((a.amount/total)*100).toFixed(1):'0')+'٪ از سبد'+
+  '<button class="secondary" onclick="removeAsset('+a.id+')">حذف</button></div>'
+ ).join(''):'<p class="small">هنوز دارایی ثبت نکرده‌ای.</p>';
+}
+function escapeText(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+function makeBackup(){
+ const data={version:1,createdAt:new Date().toISOString(),calculator:localStorage.getItem('sarmayehyar'),assets};
+ $('backupText').value=JSON.stringify(data);
+ $('backupText').focus();$('backupText').select();
+}
+function copyBackup(){
+ if(!$('backupText').value)makeBackup();
+ $('backupText').focus();$('backupText').select();
+ try{document.execCommand('copy');alert('متن پشتیبان کپی شد.')}catch(e){alert('متن انتخاب شده؛ آن را کپی کن.')}
+}
+function restoreBackup(){
+ try{
+  const data=JSON.parse($('backupText').value);
+  if(!data||data.version!==1)throw new Error('نسخه نامعتبر');
+  if(data.calculator)localStorage.setItem('sarmayehyar',data.calculator);
+  assets=Array.isArray(data.assets)?data.assets:[];
+  saveAssets();
+  const d=JSON.parse(localStorage.getItem('sarmayehyar')||'null');
+  if(d){$('capital').value=d.c;$('rate').value=d.r;$('months').value=d.m;$('deposit').value=d.d;$('mode').value=d.mode;calculate(false);showSaved(d)}
+  alert('اطلاعات بازیابی شد.');
+ }catch(e){alert('متن پشتیبان معتبر نیست.')}
+}
+
 function showSaved(d){
  $('saved').innerHTML=
  'سرمایه اولیه: '+fmt(d.c)+'<br>'+
@@ -159,6 +250,7 @@ try{
   $('mode').value=d.mode;calculate(false);showSaved(d);
  }else calculate(false);
 }catch(e){calculate(false)}
+renderAssets();
 </script>
 </body>
 </html>
