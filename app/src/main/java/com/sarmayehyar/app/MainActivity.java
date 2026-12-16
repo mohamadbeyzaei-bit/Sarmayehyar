@@ -57,6 +57,40 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+
+    @JavascriptInterface
+    public void getCodal(String address, int id) {
+        new Thread(() -> {
+            String body = "";
+            int code = 0;
+            try {
+                URL target = new URL(address);
+                String host = target.getHost().toLowerCase();
+                if (!host.equals("search.codal.ir") && !host.equals("www.codal.ir") && !host.equals("codal.ir")) {
+                    throw new IllegalArgumentException("دامنه نامعتبر");
+                }
+                HttpURLConnection c = (HttpURLConnection) target.openConnection();
+                c.setRequestProperty("User-Agent", agent);
+                c.setRequestProperty("Accept", "application/json, text/html, */*");
+                c.setConnectTimeout(20000);
+                c.setReadTimeout(30000);
+                code = c.getResponseCode();
+                java.io.InputStream stream = code >= 200 && code < 400 ? c.getInputStream() : c.getErrorStream();
+                if (stream != null) {
+                    try (Scanner s = new Scanner(stream, "UTF-8")) {
+                        body = s.useDelimiter("\\A").hasNext() ? s.next() : "";
+                    }
+                }
+                c.disconnect();
+                if (code < 200 || code >= 400) body = "{\"http_error\":" + code + ",\"body\":" + JSONObject.quote(body) + "}";
+            } catch (Exception e) {
+                body = "{\"error\":" + JSONObject.quote(e.toString()) + "}";
+            }
+            final String result = body;
+            runOnUiThread(() -> web.evaluateJavascript("doneCodal(" + id + "," + JSONObject.quote(result) + ")", null));
+        }).start();
+    }
+
     @Override
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
