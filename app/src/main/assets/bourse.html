@@ -13,85 +13,11 @@ a{color:#4ade80}
 </head>
 <body>
 <a href="index.html">→ ماشین‌حساب</a>
+<h2>بررسی مقاومت</h2>
+<input id="box" value="فولاد،فملی،شپنا،شتران،خودرو،خساپا،وبملت،وتجارت،شستا،فارس">
+<button id="scan" onclick="scan()">بررسی مقاومت این نمادها</button>
+<div id="res"></div>
 <h2>تحلیل نماد</h2>
 <input id="q" placeholder="نام نماد، مثلاً فولاد">
 <button id="go" onclick="search()">جستجو</button>
-<div id="list"></div>
-<div id="out"></div>
-<canvas id="c" width="600" height="300"></canvas>
-<p>🟢 قیمت، 🟡 میانگین ۲۰ روزه، 🔴 میانگین ۵۰ روزه</p>
-<script>
-const $=id=>document.getElementById(id), wait={};
-let n=0;
-function get(path){return new Promise((ok,no)=>{wait[++n]={ok,no};Android.get(path,n)})}
-function done(id,body){try{wait[id].ok(JSON.parse(body))}catch(e){wait[id].no(e)}delete wait[id]}
-const fail=()=>$('out').textContent='دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.';
-const fa=x=>Math.round(x).toLocaleString('fa-IR');
-
-async function search(){
- const q=$('q').value.trim().replace(/ی/g,'ي').replace(/ک/g,'ك');
- if(!q)return;
- $('out').textContent='در حال جستجو...';$('list').textContent='';
- try{
-  const r=await get('Instrument/GetInstrumentSearch/'+encodeURIComponent(q));
-  $('out').textContent=r.instrumentSearch.length?'':'نمادی پیدا نشد.';
-  r.instrumentSearch.slice(0,8).forEach(s=>{
-   const b=document.createElement('button');
-   b.textContent=s.lVal18AFC+' - '+s.lVal30;
-   b.onclick=()=>analyze(s.insCode,s.lVal18AFC);
-   $('list').appendChild(b);
-  });
- }catch(e){fail()}
-}
-
-const sma=(a,p)=>a.map((_,i)=>i<p-1?null:a.slice(i-p+1,i+1).reduce((x,y)=>x+y)/p);
-function rsi(a,p=14){
- let g=0,l=0;
- for(let i=1;i<a.length;i++){
-  const d=a[i]-a[i-1],k=i<=p?i:p;
-  g+=(Math.max(d,0)-g)/k;l+=(Math.max(-d,0)-l)/k;
- }
- return g+l?100*g/(g+l):50;
-}
-
-async function analyze(code,name){
- $('list').textContent='';$('out').textContent='در حال دریافت...';
- try{
-  const r=await get('ClosingPrice/GetClosingPriceDailyList/'+code+'/0');
-  const days=r.closingPriceDaily.filter(d=>d.qTotTran5J>0).sort((a,b)=>a.dEven-b.dEven);
-  if(days.length<50){$('out').textContent='سابقه‌ی معاملات کمتر از ۵۰ روز است.';return}
-  const p=days.map(d=>d.pClosing),s20=sma(p,20),s50=sma(p,50);
-  const last=p[p.length-1],m20=s20[s20.length-1],m50=s50[s50.length-1],R=rsi(p);
-  const month=days.slice(-20);
-  const trend=last>m20&&m20>m50?'صعودی':last<m20&&m20<m50?'نزولی':'خنثی / نامشخص';
-  const state=R>70?'اشباع خرید':R<30?'اشباع فروش':'عادی';
-  const date=String(days[days.length-1].dEven).replace(/(\d{4})(\d\d)(\d\d)/,'$1/$2/$3');
-  $('out').innerText=name+' (آخرین روز: '+date+' میلادی)\n'+
-   'قیمت پایانی: '+fa(last)+' ریال\n'+
-   'روند: '+trend+'\n'+
-   'RSI: '+fa(R)+' ('+state+')\n'+
-   'حمایت ۲۰ روزه: '+fa(Math.min(...month.map(d=>d.priceMin)))+'\n'+
-   'مقاومت ۲۰ روزه: '+fa(Math.max(...month.map(d=>d.priceMax)))+'\n'+
-   'قیمت‌ها تعدیل‌نشده‌اند. این تحلیل توصیه‌ی خرید یا فروش نیست.';
-  draw([p,s20,s50].map(a=>a.slice(-120)));
- }catch(e){fail()}
-}
-
-function draw(lines){
- const c=$('c'),x=c.getContext('2d'),all=lines.flat().filter(v=>v!=null);
- const lo=Math.min(...all),hi=Math.max(...all);
- x.clearRect(0,0,600,300);x.lineWidth=3;
- lines.forEach((a,j)=>{
-  x.strokeStyle=['#4ade80','#facc15','#f87171'][j];x.beginPath();
-  let started=false;
-  a.forEach((v,i)=>{
-   if(v==null)return;
-   const X=i*600/(a.length-1),Y=290-(v-lo)/(hi-lo||1)*280;
-   started?x.lineTo(X,Y):x.moveTo(X,Y);started=true;
-  });
-  x.stroke();
- });
-}
-</script>
-</body>
-</html>
+<d
