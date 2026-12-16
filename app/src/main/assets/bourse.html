@@ -90,16 +90,25 @@ async function analyze(code,name){
   if(days.length<50){$('out').textContent='سابقه‌ی معاملات کمتر از ۵۰ روز است.';return}
   const p=days.map(d=>d.pClosing),s20=sma(p,20),s50=sma(p,50);
   last=p[p.length-1];
-  const m20=s20[s20.length-1],m50=s50[s50.length-1],R=rsi(p),month=days.slice(-20);
+  const m20=s20[s20.length-1],m50=s50[s50.length-1],R=rsi(p);
   const trend=last>m20&&m20>m50?'صعودی':last<m20&&m20<m50?'نزولی':'خنثی / نامشخص';
   const state=R>70?'اشباع خرید':R<30?'اشباع فروش':'عادی';
-  $('out').innerText=name+' (آخرین روز: '+days[days.length-1].dEven+')\n'+
-   'قیمت پایانی: '+fa(last)+' ریال\n'+
-   'روند: '+trend+'\n'+
-   'RSI: '+fa(R)+' ('+state+')\n'+
-   'حمایت ۲۰ روزه: '+fa(Math.min(...month.map(d=>d.priceMin)))+'\n'+
-   'مقاومت ۲۰ روزه: '+fa(Math.max(...month.map(d=>d.priceMax)))+'\n'+
-   'قیمت‌ها تعدیل‌نشده‌اند. این تحلیل توصیه‌ی خرید یا فروش نیست.';
+  const periods=[5,10,20,30,50,250];
+  const levels=periods.map(n=>{
+   const prev=days.slice(Math.max(0,days.length-1-n),days.length-1);
+   if(!prev.length)return 'سابقه کافی نیست';
+   const label=n===250?'یک‌سال (حدود ۲۵۰ روز معاملاتی)':n+' روزه';
+   return label+' | حمایت: '+fa(Math.min(...prev.map(d=>d.priceMin)))+
+    ' ریال | مقاومت: '+fa(Math.max(...prev.map(d=>d.priceMax)))+' ریال'+
+    (prev.length<n?' (داده موجود: '+prev.length+' روز)':'');
+  });
+  $('out').innerText=name+' (آخرین روز: '+days[days.length-1].dEven)+'\\n'+
+   'قیمت پایانی: '+fa(last)+' ریال\\n'+
+   'روند: '+trend+'\\n'+
+   'RSI: '+fa(R)+' ('+state+')\\n\\n'+
+   'سطوح حمایت و مقاومت بر اساس سقف و کف دوره‌های گذشته:\\n'+
+   levels.join('\\n')+'\\n\\n'+
+   'قیمت‌ها تعدیل‌نشده‌اند؛ یک‌سال معادل حدود ۲۵۰ روز معاملاتی است. این تحلیل توصیه‌ی خرید یا فروش نیست.';
   draw([p,s20,s50].map(a=>a.slice(-120)));
  }catch(e){fail();return}
  try{
