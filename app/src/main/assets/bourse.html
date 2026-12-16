@@ -43,7 +43,15 @@ a{color:#4ade80}
 const $=id=>document.getElementById(id), wait={};
 let n=0, selectedSymbol="";
 function get(path){return new Promise((ok,no)=>{wait[++n]={ok,no};Android.get(path,n)})}
-function done(id,body){try{wait[id].ok(JSON.parse(body))}catch(e){wait[id].no(e)}delete wait[id]}
+function done(id,body){
+ const p=wait[id];if(!p)return;delete wait[id];
+ try{
+  const data=JSON.parse(body);
+  if(data&&data.error)throw new Error(data.error);
+  if(data&&data._error)throw new Error(data._error);
+  p.ok(data);
+ }catch(e){p.no(e)}
+}
 const fail=()=>$('out').textContent='دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.';
 const fa=x=>Math.round(x).toLocaleString('fa-IR');
 const norm=t=>t.trim().replace(/ی/g,'ي').replace(/ک/g,'ك');
@@ -56,21 +64,33 @@ async function history(code){
 async function search(){
  const q=norm($('q').value);
  $('list').textContent='';
+ $('out').textContent='';
  if(!q){$('out').textContent='نام نماد را وارد کن.';return;}
  $('out').textContent='در حال جستجوی نماد «'+q+'»...';
  try{
   const r=await find(q);
-  const items=r && Array.isArray(r.instrumentSearch)?r.instrumentSearch:[];
-  $('out').textContent=items.length?'نتایج جستجو:':'نمادی پیدا نشد؛ اتصال یا املای نماد را بررسی کن.';
-  items.slice(0,8).forEach(item=>{
+  if(r&&r.error)throw new Error(r.error);
+  const items=r&&Array.isArray(r.instrumentSearch)?r.instrumentSearch:[];
+  if(!items.length){
+   $('out').textContent='نتیجه‌ای از سرویس بورس دریافت نشد. اگر پیام خطای اتصال در بالای صفحه دیدی، چند لحظه بعد دوباره امتحان کن.';
+   return;
+  }
+  const exact=items.find(item=>norm(item.lVal18AFC||'')===q);
+  if(exact){
+   $('out').textContent='نماد دقیق پیدا شد؛ در حال بارگذاری تحلیل '+(exact.lVal18AFC||q)+'...';
+   await analyze(exact.insCode,exact.lVal18AFC||q);
+   return;
+  }
+  $('out').textContent='چند نماد مشابه پیدا شد؛ مورد درست را انتخاب کن:';
+  items.slice(0,10).forEach(item=>{
    const button=document.createElement('button');
    button.type='button';
    button.textContent=(item.lVal18AFC||'نماد')+' - '+(item.lVal30||'');
-   button.addEventListener('click',()=>analyze(item.insCode,item.lVal18AFC));
+   button.addEventListener('click',()=>analyze(item.insCode,item.lVal18AFC||q));
    $('list').appendChild(button);
   });
  }catch(error){
-  $('out').textContent='خطا در جستجو: '+String(error);
+  $('out').textContent='جستجوی نماد ناموفق بود: '+(error&&error.message?error.message:String(error));
  }
 }
 
@@ -166,7 +186,8 @@ function loadCanSlim(name){
 
 async function analyze(code,name){
  loadCanSlim(name);
- $('list').textContent='';$('out').textContent='در حال دریافت...';
+ $('list').textContent='';$('out').textContent='در حال دریافت اطلاعات قیمت و بنیادی...';
+ codalLoad(name);
  let last;
  try{
   const days=await history(code);
