@@ -9,6 +9,13 @@ input,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border:0
 #go{background:#22c55e;color:#052e16}
 canvas{width:100%}
 a{color:#4ade80}
+
+#codalBox{background:#101820;border:1px solid #334155;border-radius:12px;padding:12px;margin:14px 0;overflow:auto}
+.codal-table{width:100%;border-collapse:collapse;min-width:560px;font-size:12px}
+.codal-table th,.codal-table td{border:1px solid #334155;padding:7px;text-align:right;white-space:normal}
+.codal-table th{background:#1e293b;color:#86efac}
+.codal-note{font-size:12px;color:#cbd5e1}
+.codal-period{margin-top:16px;color:#86efac}
 </style>
 </head>
 <body>
@@ -29,7 +36,7 @@ a{color:#4ade80}
 <label>EPS فصل مشابه سال قبل</label><input id="epsPrev" type="number" step="any" placeholder="مثلاً 100">
 <button onclick="calcCanSlim()" style="background:#22c55e;color:#052e16">محاسبه رشد سود فصلی</button>
 <div id="canResult" style="white-space:pre-line"></div></div>
-<div id="out"></div>
+<div id="out"></div>\n<div id="codalBox"><h3>گزارش‌های کدال</h3><div id="codalStatus" class="codal-note">پس از انتخاب نماد، گزارش‌های فصلی و ماهانه به‌روزرسانی می‌شوند.</div><div id="codalQuarter"></div><div id="codalMonthly"></div></div>
 <canvas id="c" width="600" height="300"></canvas>
 <p>🟢 قیمت، 🟡 میانگین ۲۰ روزه، 🔴 میانگین ۵۰ روزه</p>
 <script>
@@ -203,6 +210,101 @@ async function analyze(code,name){
    '\nفروش حقوقی: '+fa(t.sell_N_Volume)+
    '\nقدرت خریدار به فروشنده: '+(isFinite(power)?power.toFixed(2):'نامشخص');
  }catch(e){$('out').innerText+='\nداده‌ی خرید و فروش دریافت نشد.'}
+}
+
+
+let codalSeq=0,codalWait={};
+function codalFetch(url){
+ return new Promise((resolve,reject)=>{
+  const id=++codalSeq;codalWait[id]={resolve,reject};
+  try{Android.getCodal(url,id)}catch(e){delete codalWait[id];reject(e)}
+ });
+}
+function doneCodal(id,body){
+ const p=codalWait[id];if(!p)return;delete codalWait[id];
+ try{
+  let d;try{d=JSON.parse(body)}catch(e){d=body}
+  if(d&&d.error)throw new Error(d.error);
+  if(d&&d.http_error)throw new Error('کد HTTP '+d.http_error+' از کدال');
+  p.resolve(d);
+ }catch(e){p.reject(e)}
+}
+function codalUrl(params){
+ return 'https://search.codal.ir/api/search/v2/q?'+Object.entries({
+  Audited:'true',AuditorRef:-1,Category:-1,Childs:'true',CompanyState:-1,CompanyType:-1,
+  Consolidatable:'true',IsNotAudited:'false',Length:-1,LetterType:-1,Mains:'true',
+  NotAudited:'true',NotConsolidatable:'true',PageNumber:1,Publisher:'false',
+  ReportingType:-1,TracingNo:-1,search:'true',...params
+ }).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+}
+function codalDatasource(html){
+ const marker='var datasource = ';let p=html.indexOf(marker);if(p<0)return null;
+ p+=marker.length;while(/\\s/.test(html[p]||''))p++;
+ if(html[p]!=='{')return null;
+ let depth=0,str=false,esc=false;
+ for(let i=p;i<html.length;i++){
+  const c=html[i];
+  if(str){if(esc)esc=false;else if(c==='\\\\')esc=true;else if(c==='"')str=false;continue}
+  if(c==='"'){str=true;continue}
+  if(c==='{')depth++;if(c==='}')depth--;
+  if(depth===0){try{return JSON.parse(html.slice(p,i+1))}catch(e){return null}}
+ }
+ return null;
+}
+function codalRows(ds){
+ const result=[];
+ (ds.sheets||[]).forEach(sh=>(sh.tables||[]).forEach(t=>{
+  const groups={};
+  (t.cells||[]).forEach(c=>{if(c&&c.isVisible!==false) (groups[c.rowSequence||0]??=[]).push(c)});
+  const rows=Object.keys(groups).sort((a,b)=>Number(a)-Number(b)).map(k=>
+   groups[k].sort((a,b)=>(a.columnSequence||0)-(b.columnSequence||0)).map(c=>String(c.value??'').replace(/<[^>]*>/g,'').trim())
+  ).filter(r=>r.some(x=>x));
+  if(rows.length)result.push({title:t.title_Fa||sh.title_Fa||'جدول',rows});
+ }));
+ return result;
+}
+function showCodalTables(target,items,heading){
+ let html='<h4 class="codal-period">'+heading+'</h4>';
+ if(!items.length){$(target).innerHTML=html+'<p class="codal-note">گزارش قابل‌خواندن پیدا نشد.</p>';return}
+ items.forEach(item=>{
+  html+='<h4>'+escHtml(item.label)+' — '+escHtml(item.period||'')+'</h4>';
+  if(item.tables&&item.tables.length){
+   item.tables.forEach(t=>{
+    html+='<div class="codal-note">'+escHtml(t.title)+'</div><table class="codal-table"><tbody>';
+    t.rows.forEach((r,i)=>{html+='<tr>'+r.map(v=>'<'+(i===0?'th':'td')+'>'+escHtml(v)+'</'+(i===0?'th':'td')+'>').join('')+'</tr>'});
+    html+='</tbody></table>';
+   });
+  }else html+='<p class="codal-note">جدول این گزارش از صفحه کدال استخراج نشد.</p>';
+ });
+ $(target).innerHTML=html;
+}
+function escHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function codalLoad(symbol){
+ $('codalStatus').textContent='در حال دریافت گزارش‌های رسمی '+symbol+' از کدال...';
+ $('codalQuarter').innerHTML='';$('codalMonthly').innerHTML='';
+ try{
+  const tasks=[3,6,9,12].map(months=>codalFetch(codalUrl({Symbol:symbol,LetterType:6,Length:months})));
+  tasks.push(codalFetch(codalUrl({Symbol:symbol,LetterType:58,Length:1})));
+  const found=await Promise.all(tasks);
+  const quarterLetters=[];
+  found.slice(0,4).forEach((d,i)=>(d.Letters||[]).forEach(x=>quarterLetters.push({...x,_months:[3,6,9,12][i]})));
+  const unique=new Map();quarterLetters.forEach(x=>{if(!unique.has(x.TracingNo))unique.set(x.TracingNo,x)});
+  const q=Array.from(unique.values()).sort((a,b)=>String(b.SentDateTime||'').localeCompare(String(a.SentDateTime||''))).slice(0,8);
+  const months=(found[4].Letters||[]).slice(0,12);
+  async function readLetter(x){
+   const path=x.Url||'';if(!path)return {label:x.Title||'گزارش',period:x.SentDateTime,tables:[]};
+   const url=path.startsWith('http')?path:'https://www.codal.ir'+(path.startsWith('/')?path:'/'+path);
+   const html=await codalFetch(url);const ds=typeof html==='string'?codalDatasource(html):null;
+   return {label:x.Title||'گزارش',period:ds?(ds.periodEndToDate||''):(x.SentDateTime||''),tables:ds?codalRows(ds):[]};
+  }
+  const qr=await Promise.all(q.map(readLetter));
+  const mr=await Promise.all(months.map(readLetter));
+  showCodalTables('codalQuarter',qr,'صورت‌های مالی فصلی و میان‌دوره‌ای — گزارش‌های منتشرشده');
+  showCodalTables('codalMonthly',mr,'گزارش فعالیت ماهانه — ماه‌های منتشرشده');
+  $('codalStatus').textContent='داده‌ها از اطلاعیه‌های کدال دریافت شدند. مبالغ و واحدها مطابق خود گزارش ناشر هستند؛ دوره‌های ۶، ۹ و ۱۲ماهه معمولاً تجمعی‌اند و نباید با فصل مستقل اشتباه شوند.';
+ }catch(e){
+  $('codalStatus').textContent='دریافت از کدال ناموفق بود: '+String(e)+'. دسترسی کدال ممکن است از اینترنت خارج ایران محدود باشد یا سرویس موقتاً پاسخ ندهد.';
+ }
 }
 
 function draw(lines){
