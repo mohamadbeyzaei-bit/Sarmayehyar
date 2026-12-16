@@ -20,4 +20,121 @@ a{color:#4ade80}
 <h2>تحلیل نماد</h2>
 <input id="q" placeholder="نام نماد، مثلاً فولاد">
 <button id="go" onclick="search()">جستجو</button>
-<d
+<div id="list"></div>
+<div id="out"></div>
+<canvas id="c" width="600" height="300"></canvas>
+<p>🟢 قیمت، 🟡 میانگین ۲۰ روزه، 🔴 میانگین ۵۰ روزه</p>
+<script>
+const $=id=>document.getElementById(id), wait={};
+let n=0;
+function get(path){return new Promise((ok,no)=>{wait[++n]={ok,no};Android.get(path,n)})}
+function done(id,body){try{wait[id].ok(JSON.parse(body))}catch(e){wait[id].no(e)}delete wait[id]}
+const fail=()=>$('out').textContent='دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.';
+const fa=x=>Math.round(x).toLocaleString('fa-IR');
+const norm=t=>t.trim().replace(/ی/g,'ي').replace(/ک/g,'ك');
+const find=name=>get('Instrument/GetInstrumentSearch/'+encodeURIComponent(name));
+async function history(code){
+ const r=await get('ClosingPrice/GetClosingPriceDailyList/'+code+'/0');
+ return r.closingPriceDaily.filter(d=>d.qTotTran5J>0).sort((a,b)=>a.dEven-b.dEven);
+}
+
+async function search(){
+ const q=norm($('q').value);
+ if(!q)return;
+ $('out').textContent='در حال جستجو...';$('list').textContent='';
+ try{
+  const r=await find(q);
+  $('out').textContent=r.instrumentSearch.length?'':'نمادی پیدا نشد.';
+  r.instrumentSearch.slice(0,8).forEach(s=>{
+   const b=document.createElement('button');
+   b.textContent=s.lVal18AFC+' - '+s.lVal30;
+   b.onclick=()=>analyze(s.insCode,s.lVal18AFC);
+   $('list').appendChild(b);
+  });
+ }catch(e){fail()}
+}
+
+async function scan(){
+ $('scan').disabled=true;$('res').innerText='';
+ for(const name of $('box').value.split(/[،,]/).map(norm).filter(Boolean)){
+  try{
+   const s=(await find(name)).instrumentSearch.find(x=>norm(x.lVal18AFC)===name);
+   if(!s){$('res').innerText+=name+': پیدا نشد\n';continue}
+   const d=(await history(s.insCode)).reverse();
+   if(d.length<21){$('res').innerText+=name+': سابقه کافی نیست\n';continue}
+   const prev=d.slice(1,21);
+   const gap=(d[0].pDrCotVal/Math.max(...prev.map(x=>x.priceMax))-1)*100;
+   const vol=d[0].qTotTran5J/(prev.reduce((a,x)=>a+x.qTotTran5J,0)/20);
+   const tag=gap>0?'✅ رد کرده':gap>-3?'🟡 نزدیک':'⚪ دور';
+   $('res').innerText+=name+': '+tag+' | فاصله '+gap.toFixed(1)+'٪ | حجم '+vol.toFixed(1)+' برابر | تاریخ '+d[0].dEven+'\n';
+  }catch(e){$('res').innerText+=name+': خطا در دریافت\n'}
+ }
+ $('scan').disabled=false;
+}
+
+const sma=(a,p)=>a.map((_,i)=>i<p-1?null:a.slice(i-p+1,i+1).reduce((x,y)=>x+y)/p);
+function rsi(a,p=14){
+ let g=0,l=0;
+ for(let i=1;i<a.length;i++){
+  const d=a[i]-a[i-1],k=i<=p?i:p;
+  g+=(Math.max(d,0)-g)/k;l+=(Math.max(-d,0)-l)/k;
+ }
+ return g+l?100*g/(g+l):50;
+}
+
+async function analyze(code,name){
+ $('list').textContent='';$('out').textContent='در حال دریافت...';
+ let last;
+ try{
+  const days=await history(code);
+  if(days.length<50){$('out').textContent='سابقه‌ی معاملات کمتر از ۵۰ روز است.';return}
+  const p=days.map(d=>d.pClosing),s20=sma(p,20),s50=sma(p,50);
+  last=p[p.length-1];
+  const m20=s20[s20.length-1],m50=s50[s50.length-1],R=rsi(p),month=days.slice(-20);
+  const trend=last>m20&&m20>m50?'صعودی':last<m20&&m20<m50?'نزولی':'خنثی / نامشخص';
+  const state=R>70?'اشباع خرید':R<30?'اشباع فروش':'عادی';
+  $('out').innerText=name+' (آخرین روز: '+days[days.length-1].dEven+')\n'+
+   'قیمت پایانی: '+fa(last)+' ریال\n'+
+   'روند: '+trend+'\n'+
+   'RSI: '+fa(R)+' ('+state+')\n'+
+   'حمایت ۲۰ روزه: '+fa(Math.min(...month.map(d=>d.priceMin)))+'\n'+
+   'مقاومت ۲۰ روزه: '+fa(Math.max(...month.map(d=>d.priceMax)))+'\n'+
+   'قیمت‌ها تعدیل‌نشده‌اند. این تحلیل توصیه‌ی خرید یا فروش نیست.';
+  draw([p,s20,s50].map(a=>a.slice(-120)));
+ }catch(e){fail();return}
+ try{
+  const i=(await get('Instrument/GetInstrumentInfo/'+code)).instrumentInfo;
+  const eps=Number(i.eps.estimatedEPS);
+  $('out').innerText+='\n\nبنیادی\nEPS: '+(eps||'نامشخص')+
+   '\nP/E: '+(eps>0?(last/eps).toFixed(1):'نامشخص')+
+   '\nP/E گروه: '+(i.eps.sectorPE||'نامشخص');
+ }catch(e){$('out').innerText+='\nداده‌ی بنیادی دریافت نشد.'}
+ try{
+  const t=(await get('ClientType/GetClientType/'+code+'/1/0')).clientType;
+  const power=(t.buy_I_Volume/t.buy_CountI)/(t.sell_I_Volume/t.sell_CountI);
+  $('out').innerText+='\n\nخرید حقیقی: '+fa(t.buy_I_Volume)+
+   '\nفروش حقیقی: '+fa(t.sell_I_Volume)+
+   '\nخرید حقوقی: '+fa(t.buy_N_Volume)+
+   '\nفروش حقوقی: '+fa(t.sell_N_Volume)+
+   '\nقدرت خریدار به فروشنده: '+(isFinite(power)?power.toFixed(2):'نامشخص');
+ }catch(e){$('out').innerText+='\nداده‌ی خرید و فروش دریافت نشد.'}
+}
+
+function draw(lines){
+ const x=$('c').getContext('2d'),all=lines.flat().filter(v=>v!=null);
+ const lo=Math.min(...all),hi=Math.max(...all);
+ x.clearRect(0,0,600,300);x.lineWidth=3;
+ lines.forEach((a,j)=>{
+  x.strokeStyle=['#4ade80','#facc15','#f87171'][j];x.beginPath();
+  let started=false;
+  a.forEach((v,i)=>{
+   if(v==null)return;
+   const X=i*600/(a.length-1),Y=290-(v-lo)/(hi-lo||1)*280;
+   started?x.lineTo(X,Y):x.moveTo(X,Y);started=true;
+  });
+  x.stroke();
+ });
+}
+</script>
+</body>
+</html>
