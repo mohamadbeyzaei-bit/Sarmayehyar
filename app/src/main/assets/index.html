@@ -56,6 +56,17 @@ canvas{width:100%;height:180px}
 </div>
 
 <div class="card">
+<h3>گزارش دارایی و سود دوره‌ای</h3>
+<p>حجم کل دارایی (ارزش نهایی)</p><div class="result" id="assetValue">—</div>
+<p>اصل سرمایه و مجموع واریزی‌ها</p><div class="result" id="investedValue">—</div>
+<p>سود سه‌ماهه (یک فصل)</p><div class="result" id="quarterProfit">—</div>
+<p>ارزش دارایی پایان فصل</p><div class="result" id="quarterAsset">—</div>
+<p>سود سالانه (۱۲ ماه)</p><div class="result" id="yearProfit">—</div>
+<p>ارزش دارایی پایان سال</p><div class="result" id="yearAsset">—</div>
+<p class="small">گزارش فصلی و سالانه بر اساس نرخ سود و روش محاسبه انتخاب‌شده، تخمینی است.</p>
+</div>
+
+<div class="card">
 <h3>نمودار رشد سرمایه</h3>
 <canvas id="chart" width="600" height="260"></canvas>
 </div>
@@ -89,6 +100,21 @@ function calculate(save){
  $('principal').textContent=fmt(paid);
  $('profit').textContent=fmt(p);
  $('total').textContent=fmt(balance);
+ $('assetValue').textContent=fmt(balance);
+ $('investedValue').textContent=fmt(paid);
+ const project=months=>{
+  let value=c,contributed=c;
+  for(let k=1;k<=months;k++){
+   if(compound)value*=1+r;else value+=c*r;
+   value+=d;contributed+=d;
+  }
+  return {profit:value-contributed,total:value};
+ };
+ const q=project(3),y=project(12);
+ $('quarterProfit').textContent=fmt(q.profit);
+ $('quarterAsset').textContent=fmt(q.total);
+ $('yearProfit').textContent=fmt(y.profit);
+ $('yearAsset').textContent=fmt(y.total);
  draw(points);
 
  if(save){
