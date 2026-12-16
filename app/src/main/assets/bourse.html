@@ -42,7 +42,17 @@ a{color:#4ade80}
 <script>
 const $=id=>document.getElementById(id), wait={};
 let n=0, selectedSymbol="";
-function get(path){return new Promise((ok,no)=>{wait[++n]={ok,no};Android.get(path,n)})}
+function get(path){
+ return new Promise((ok,no)=>{
+  const id=++n;
+  const timer=setTimeout(()=>{delete wait[id];no(new Error("پاسخی از سرور دریافت نشد؛ اتصال اینترنت یا فیلترشکن را بررسی کن."))},25000);
+  wait[id]={ok:data=>{clearTimeout(timer);ok(data)},no:error=>{clearTimeout(timer);no(error)}};
+  try{
+   if(!window.Android||typeof Android.get!=="function")throw new Error("ارتباط برنامه اندروید با صفحه برقرار نیست؛ APK را دوباره نصب کن.");
+   Android.get(path,id);
+  }catch(error){clearTimeout(timer);delete wait[id];no(error)}
+ });
+}
 function done(id,body){
  const p=wait[id];if(!p)return;delete wait[id];
  try{
@@ -63,19 +73,23 @@ async function history(code){
 
 async function search(){
  const q=norm($('q').value);
+ const button=$('go');
  $('list').textContent='';
  $('out').textContent='';
  if(!q){$('out').textContent='نام نماد را وارد کن.';return;}
- $('out').textContent='در حال جستجوی نماد «'+q+'»...';
+ if(button)button.disabled=true;
+ $('out').textContent='کلیک دریافت شد؛ در حال جستجوی نماد «'+q+'» از سامانه معاملات...';
  try{
   const r=await find(q);
   if(r&&r.error)throw new Error(r.error);
-  const items=r&&Array.isArray(r.instrumentSearch)?r.instrumentSearch:[];
+  const items=Array.isArray(r)?r:
+   (r&&Array.isArray(r.instrumentSearch)?r.instrumentSearch:
+   (r&&Array.isArray(r.instrumentSearchList)?r.instrumentSearchList:[]));
   if(!items.length){
-   $('out').textContent='نتیجه‌ای از سرویس بورس دریافت نشد. اگر پیام خطای اتصال در بالای صفحه دیدی، چند لحظه بعد دوباره امتحان کن.';
-   return;
+   const shape=r&&typeof r==="object"?Object.keys(r).join(", "):typeof r;
+   throw new Error('پاسخ سرور رسید اما نمادی در آن نبود. ساختار پاسخ: '+shape);
   }
-  const exact=items.find(item=>norm(item.lVal18AFC||'')===q);
+  const exact=items.find(item=>norm(item.lVal18AFC||item.lVal30||'')===q);
   if(exact){
    $('out').textContent='نماد دقیق پیدا شد؛ در حال بارگذاری تحلیل '+(exact.lVal18AFC||q)+'...';
    await analyze(exact.insCode,exact.lVal18AFC||q);
@@ -91,6 +105,8 @@ async function search(){
   });
  }catch(error){
   $('out').textContent='جستجوی نماد ناموفق بود: '+(error&&error.message?error.message:String(error));
+ }finally{
+  if(button)button.disabled=false;
  }
 }
 
