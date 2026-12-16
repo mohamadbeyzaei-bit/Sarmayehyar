@@ -19,7 +19,7 @@ a{color:#4ade80}
 <div id="res"></div>
 <h2>تحلیل نماد</h2>
 <input id="q" placeholder="نام نماد، مثلاً فولاد">
-<button id="go" onclick="search()">جستجو</button>
+<button id="go" type="button">جستجو</button>
 <div id="list"></div>
 <div style="background:#111;border:1px solid #333;border-radius:12px;padding:14px;margin:14px 0">
 <h3>CAN SLIM — رشد سود فصلی (C)</h3>
@@ -48,18 +48,23 @@ async function history(code){
 
 async function search(){
  const q=norm($('q').value);
- if(!q)return;
- $('out').textContent='در حال جستجو...';$('list').textContent='';
+ $('list').textContent='';
+ if(!q){$('out').textContent='نام نماد را وارد کن.';return;}
+ $('out').textContent='در حال جستجوی نماد «'+q+'»...';
  try{
   const r=await find(q);
-  $('out').textContent=r.instrumentSearch.length?'':'نمادی پیدا نشد.';
-  r.instrumentSearch.slice(0,8).forEach(s=>{
-   const b=document.createElement('button');
-   b.textContent=s.lVal18AFC+' - '+s.lVal30;
-   b.onclick=()=>analyze(s.insCode,s.lVal18AFC);
-   $('list').appendChild(b);
+  const items=r && Array.isArray(r.instrumentSearch)?r.instrumentSearch:[];
+  $('out').textContent=items.length?'نتایج جستجو:':'نمادی پیدا نشد؛ اتصال یا املای نماد را بررسی کن.';
+  items.slice(0,8).forEach(item=>{
+   const button=document.createElement('button');
+   button.type='button';
+   button.textContent=(item.lVal18AFC||'نماد')+' - '+(item.lVal30||'');
+   button.addEventListener('click',()=>analyze(item.insCode,item.lVal18AFC));
+   $('list').appendChild(button);
   });
- }catch(e){fail()}
+ }catch(error){
+  $('out').textContent='خطا در جستجو: '+String(error);
+ }
 }
 
 async function scan(){
@@ -215,6 +220,8 @@ function draw(lines){
   x.stroke();
  });
 }
+$('go').addEventListener('click',search);
+$('q').addEventListener('keydown',event=>{if(event.key==='Enter')search();});
 </script>
 </body>
 </html>
