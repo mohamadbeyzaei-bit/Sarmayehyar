@@ -72,6 +72,48 @@ async function scan(){
  $('scan').disabled=false;
 }
 
+
+function ichimoku(days){
+ const mid=(end,period)=>{
+  const a=days.slice(end-period+1,end+1);
+  if(a.length<period)return null;
+  return (Math.max(...a.map(d=>d.priceMax))+Math.min(...a.map(d=>d.priceMin)))/2;
+ };
+ const n=days.length-1,tenkan=mid(n,9),kijun=mid(n,26);
+ const spanA=tenkan!=null&&kijun!=null?(tenkan+kijun)/2:null;
+ const spanB=mid(n,52);
+ const oldA=n>=26?(mid(n-26,9)+mid(n-26,26))/2:null;
+ const oldB=n>=26?mid(n-26,52):null;
+ const prevTenkan=mid(n-1,9),prevKijun=mid(n-1,26);
+ const cloudTop=oldA==null||oldB==null?null:Math.max(oldA,oldB);
+ const cloudBottom=oldA==null||oldB==null?null:Math.min(oldA,oldB);
+ const close=days[n].pClosing,priorClose=n>=26?days[n-26].pClosing:null;
+ const cross=prevTenkan!=null&&prevKijun!=null&&tenkan!=null&&kijun!=null?
+  (prevTenkan<=prevKijun&&tenkan>kijun?'تقاطع صعودی':
+   prevTenkan>=prevKijun&&tenkan<kijun?'تقاطع نزولی':'بدون تقاطع تازه'):'سابقه کافی نیست';
+ const cloudState=cloudTop==null?'سابقه کافی نیست':
+  close>cloudTop?'قیمت بالای ابر (مثبت)':close<cloudBottom?'قیمت زیر ابر (منفی)':'قیمت داخل ابر (خنثی/ناحیه تصمیم)';
+ const future=spanA==null||spanB==null?'نامشخص':spanA>spanB?'ابر آینده صعودی':spanA<spanB?'ابر آینده نزولی':'ابر آینده تخت';
+ const chikou=priorClose==null?'سابقه کافی نیست':
+  close>priorClose?'چیکو بالاتر از قیمت ۲۶ دوره قبل':'چیکو پایین‌تر یا مساوی قیمت ۲۶ دوره قبل';
+ let score=0;
+ if(cloudTop!=null){if(close>cloudTop)score++;else if(close<cloudBottom)score--;}
+ if(tenkan!=null&&kijun!=null){if(tenkan>kijun)score++;else if(tenkan<kijun)score--;}
+ if(spanA!=null&&spanB!=null){if(spanA>spanB)score++;else if(spanA<spanB)score--;}
+ if(priorClose!=null){if(close>priorClose)score++;else score--;}
+ const signal=score>=3?'تمایل صعودی قوی':score>=1?'تمایل صعودی':score<=-3?'تمایل نزولی قوی':score<=-1?'تمایل نزولی':'خنثی؛ نیازمند تأیید';
+ return 'ایچیموکو (۹،۲۶،۵۲)\\n'+
+  'تنکان‌سن: '+(tenkan?fa(tenkan)+' ریال':'نامشخص')+
+  ' | کیجون‌سن: '+(kijun?fa(kijun)+' ریال':'نامشخص')+'\\n'+
+  'ابر فعلی: '+(cloudBottom!=null?fa(cloudBottom)+' تا '+fa(cloudTop)+' ریال':'سابقه کافی نیست')+
+  ' | '+cloudState+'\\n'+
+  'ابر آینده: '+(spanA!=null&&spanB!=null?'A='+fa(spanA)+'، B='+fa(spanB)+' ریال':'نامشخص')+
+  ' | '+future+'\\n'+
+  'تقاطع تنکان/کیجون: '+cross+'\\n'+
+  chikou+'\\n'+
+  'جمع‌بندی ایچیموکو: '+signal+' ('+score+'/4)';
+}
+
 const sma=(a,p)=>a.map((_,i)=>i<p-1?null:a.slice(i-p+1,i+1).reduce((x,y)=>x+y)/p);
 function rsi(a,p=14){
  let g=0,l=0;
@@ -107,7 +149,7 @@ async function analyze(code,name){
    'روند: '+trend+'\\n'+
    'RSI: '+fa(R)+' ('+state+')\\n\\n'+
    'سطوح حمایت و مقاومت بر اساس سقف و کف دوره‌های گذشته:\\n'+
-   levels.join('\\n')+'\\n\\n'+
+   levels.join('\\n')+'\\n\\n'+ichimoku(days)+'\\n\\n'+
    'قیمت‌ها تعدیل‌نشده‌اند؛ یک‌سال معادل حدود ۲۵۰ روز معاملاتی است. این تحلیل توصیه‌ی خرید یا فروش نیست.';
   draw([p,s20,s50].map(a=>a.slice(-120)));
  }catch(e){fail();return}
