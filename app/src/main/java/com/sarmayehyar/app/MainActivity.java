@@ -45,12 +45,20 @@ public class MainActivity extends Activity {
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(20000);
                 int code = c.getResponseCode();
-                if (code != 200) show("کد خطا: " + code);
-                try (Scanner s = new Scanner(c.getInputStream(), "UTF-8")) {
-                    body = s.useDelimiter("\\A").next();
+                java.io.InputStream stream = code >= 200 && code < 400 ? c.getInputStream() : c.getErrorStream();
+                if (stream != null) {
+                    try (Scanner s = new Scanner(stream, "UTF-8")) {
+                        body = s.useDelimiter("\\A").hasNext() ? s.next() : "";
+                    }
+                }
+                c.disconnect();
+                if (code < 200 || code >= 400) {
+                    show("خطای سرویس بورس: " + code);
+                    if (body.isEmpty()) body = "{\\"error\\":\\"HTTP " + code + "\\"}";
                 }
             } catch (Exception e) {
-                show("خطا: " + e);
+                body = "{\\"error\\":" + JSONObject.quote(e.toString()) + "}";
+                show("خطا در اتصال بورس: " + e.getMessage());
             }
             String js = "done(" + id + "," + JSONObject.quote(body) + ")";
             runOnUiThread(() -> web.evaluateJavascript(js, null));
