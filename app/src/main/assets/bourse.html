@@ -266,15 +266,27 @@ function codalRows(ds){
 function showCodalTables(target,items,heading){
  let html='<h4 class="codal-period">'+heading+'</h4>';
  if(!items.length){$(target).innerHTML=html+'<p class="codal-note">گزارش قابل‌خواندن پیدا نشد.</p>';return}
- items.forEach(item=>{
-  html+='<h4>'+escHtml(item.label)+' — '+escHtml(item.period||'')+'</h4>';
-  if(item.tables&&item.tables.length){
-   item.tables.forEach(t=>{
-    html+='<div class="codal-note">'+escHtml(t.title)+'</div><table class="codal-table"><tbody>';
-    t.rows.forEach((r,i)=>{html+='<tr>'+r.map(v=>'<'+(i===0?'th':'td')+'>'+escHtml(v)+'</'+(i===0?'th':'td')+'>').join('')+'</tr>'});
-    html+='</tbody></table>';
-   });
-  }else html+='<p class="codal-note">جدول این گزارش از صفحه کدال استخراج نشد.</p>';
+ const groups=new Map();
+ items.forEach((item,idx)=>(item.tables||[]).forEach(t=>{
+  const key=t.title||'جدول';
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push({idx,item,table:t});
+ }));
+ if(!groups.size){$(target).innerHTML=html+items.map(x=>'<p class="codal-note">'+escHtml(x.label)+' — جدول استخراج نشد.</p>').join('');return}
+ groups.forEach((entries,title)=>{
+  html+='<h4>'+escHtml(title)+'</h4><table class="codal-table"><thead><tr><th>شرح</th>';
+  items.forEach(x=>html+='<th>'+escHtml(x.period||x.label)+'</th>');
+  html+='</tr></thead><tbody>';
+  const labels=new Map();
+  entries.forEach(({idx,table})=>table.rows.forEach((r,ri)=>{
+   const label=(r[0]||('ردیف '+(ri+1))).trim();
+   if(!labels.has(label))labels.set(label,Array(items.length).fill(''));
+   labels.get(label)[idx]=r.slice(1).filter(Boolean).join(' | ')||'—';
+  }));
+  labels.forEach((values,label)=>{
+   html+='<tr><th>'+escHtml(label)+'</th>'+values.map(v=>'<td>'+escHtml(v||'—')+'</td>').join('')+'</tr>';
+  });
+  html+='</tbody></table>';
  });
  $(target).innerHTML=html;
 }
