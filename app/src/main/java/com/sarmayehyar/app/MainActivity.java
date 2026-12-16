@@ -41,6 +41,8 @@ public class MainActivity extends Activity {
                         new URL("https://cdn.tsetmc.com/api/" + path).openConnection();
                 c.setRequestProperty("User-Agent", agent);
                 c.setRequestProperty("Accept", "application/json");
+                c.setRequestProperty("Origin", "https://www.tsetmc.com");
+                c.setRequestProperty("Referer", "https://www.tsetmc.com/");
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(20000);
                 int code = c.getResponseCode();
