@@ -34,7 +34,6 @@ public class MainActivity extends Activity {
 
     @JavascriptInterface
     public void get(String path, int id) {
-        show("در حال اتصال...");
         new Thread(() -> {
             String body = "";
             try {
@@ -54,17 +53,16 @@ public class MainActivity extends Activity {
                 c.disconnect();
                 if (code < 200 || code >= 400) {
                     show("خطای سرویس بورس: " + code);
-                    if (body.isEmpty()) body = "{\\"error\\":\\"HTTP " + code + "\\"}";
+                    if (body.isEmpty()) body = "{\"error\":\"HTTP " + code + "\"}";
                 }
             } catch (Exception e) {
-                body = "{\\"error\\":" + JSONObject.quote(e.toString()) + "}";
+                body = "{\"error\":" + JSONObject.quote(e.toString()) + "}";
                 show("خطا در اتصال بورس: " + e.getMessage());
             }
             String js = "done(" + id + "," + JSONObject.quote(body) + ")";
             runOnUiThread(() -> web.evaluateJavascript(js, null));
         }).start();
     }
-
 
     @JavascriptInterface
     public void getCodal(String address, int id) {
