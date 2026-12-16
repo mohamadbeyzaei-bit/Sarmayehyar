@@ -4,18 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-body{margin:0;padding:16px;background:#000000;color:#f1f5f9;font-family:Tahoma,sans-serif;line-height:1.9}
-input,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border:0;border-radius:9px;font-size:16px;background:#202020;color:#fff}
+body{margin:0;padding:16px;background:#000;color:#f1f5f9;font-family:Tahoma,sans-serif;line-height:1.9}
+input,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border:0;border-radius:9px;font-size:16px;background:#27272a;color:#fff}
 #go{background:#22c55e;color:#052e16}
 canvas{width:100%}
 a{color:#4ade80}
-
-#codalBox{background:#101820;border:1px solid #334155;border-radius:12px;padding:12px;margin:14px 0;overflow:auto}
-.codal-table{width:100%;border-collapse:collapse;min-width:560px;font-size:12px}
-.codal-table th,.codal-table td{border:1px solid #334155;padding:7px;text-align:right;white-space:normal}
-.codal-table th{background:#1e293b;color:#86efac}
-.codal-note{font-size:12px;color:#cbd5e1}
-.codal-period{margin-top:16px;color:#86efac}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #3f3f46;padding:4px;text-align:center}
+.card{background:#18181b;border-radius:9px;padding:10px;margin:8px 0}
+#fin input{width:24%;padding:8px 3px;font-size:13px}
 </style>
 </head>
 <body>
@@ -24,44 +20,25 @@ a{color:#4ade80}
 <input id="box" value="فولاد،فملی،شپنا،شتران،خودرو،خساپا،وبملت،وتجارت،شستا،فارس">
 <button id="scan" onclick="scan()">بررسی مقاومت این نمادها</button>
 <div id="res"></div>
+<button onclick="canslim()">انتخاب خودکار CAN SLIM از فهرست بالا</button>
+<div id="cs"></div>
 <h2>تحلیل نماد</h2>
 <input id="q" placeholder="نام نماد، مثلاً فولاد">
-<button id="go" type="button">جستجو</button>
+<button id="go" onclick="search()">جستجو</button>
 <div id="list"></div>
-<div style="background:#111;border:1px solid #333;border-radius:12px;padding:14px;margin:14px 0">
-<h3>CAN SLIM — رشد سود فصلی (C)</h3>
-<p style="font-size:12px;color:#aaa">EPS فصل اخیر را با EPS فصل مشابه سال قبل مقایسه کن. ارقام را با واحد یکسان وارد کن؛ این داده فعلاً دستی است.</p>
-<div id="canSymbol" style="color:#4ade80">نماد انتخاب‌شده: هنوز انتخاب نشده</div>
-<label>EPS فصل اخیر</label><input id="epsNow" type="number" step="any" placeholder="مثلاً 130">
-<label>EPS فصل مشابه سال قبل</label><input id="epsPrev" type="number" step="any" placeholder="مثلاً 100">
-<button onclick="calcCanSlim()" style="background:#22c55e;color:#052e16">محاسبه رشد سود فصلی</button>
-<div id="canResult" style="white-space:pre-line"></div></div>
-<div id="out"></div>\n<div id="codalBox"><h3>گزارش‌های کدال</h3><div id="codalStatus" class="codal-note">پس از انتخاب نماد، گزارش‌های فصلی و ماهانه به‌روزرسانی می‌شوند.</div><div id="codalQuarter"></div><div id="codalMonthly"></div></div>
+<div id="out"></div>
+<div id="codal"></div>
+<div id="fin"></div>
+<div id="usd"></div>
+<canvas id="u" width="600" height="300"></canvas>
+<p>نمودار دوم: قیمت تعدیل‌شده به دلار (کل سابقه)</p>
 <canvas id="c" width="600" height="300"></canvas>
 <p>🟢 قیمت، 🟡 میانگین ۲۰ روزه، 🔴 میانگین ۵۰ روزه</p>
 <script>
 const $=id=>document.getElementById(id), wait={};
-let n=0, selectedSymbol="";
-function get(path){
- return new Promise((ok,no)=>{
-  const id=++n;
-  const timer=setTimeout(()=>{delete wait[id];no(new Error("پاسخی از سرور دریافت نشد؛ اتصال اینترنت یا فیلترشکن را بررسی کن."))},25000);
-  wait[id]={ok:data=>{clearTimeout(timer);ok(data)},no:error=>{clearTimeout(timer);no(error)}};
-  try{
-   if(!window.Android||typeof Android.get!=="function")throw new Error("ارتباط برنامه اندروید با صفحه برقرار نیست؛ APK را دوباره نصب کن.");
-   Android.get(path,id);
-  }catch(error){clearTimeout(timer);delete wait[id];no(error)}
- });
-}
-function done(id,body){
- const p=wait[id];if(!p)return;delete wait[id];
- try{
-  const data=JSON.parse(body);
-  if(data&&data.error)throw new Error(data.error);
-  if(data&&data._error)throw new Error(data._error);
-  p.ok(data);
- }catch(e){p.no(e)}
-}
+let n=0;
+function get(path){return new Promise((ok,no)=>{wait[++n]={ok,no};Android.get(path,n)})}
+function done(id,body){if(!wait[id])return;try{wait[id].ok(wait[id].raw?body:JSON.parse(body))}catch(e){wait[id].no(e)}delete wait[id]}
 const fail=()=>$('out').textContent='دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.';
 const fa=x=>Math.round(x).toLocaleString('fa-IR');
 const norm=t=>t.trim().replace(/ی/g,'ي').replace(/ک/g,'ك');
@@ -73,41 +50,18 @@ async function history(code){
 
 async function search(){
  const q=norm($('q').value);
- const button=$('go');
- $('list').textContent='';
- $('out').textContent='';
- if(!q){$('out').textContent='نام نماد را وارد کن.';return;}
- if(button)button.disabled=true;
- $('out').textContent='کلیک دریافت شد؛ در حال جستجوی نماد «'+q+'» از سامانه معاملات...';
+ if(!q)return;
+ $('out').textContent='در حال جستجو...';$('list').textContent='';
  try{
   const r=await find(q);
-  if(r&&r.error)throw new Error(r.error);
-  const items=Array.isArray(r)?r:
-   (r&&Array.isArray(r.instrumentSearch)?r.instrumentSearch:
-   (r&&Array.isArray(r.instrumentSearchList)?r.instrumentSearchList:[]));
-  if(!items.length){
-   const shape=r&&typeof r==="object"?Object.keys(r).join(", "):typeof r;
-   throw new Error('پاسخ سرور رسید اما نمادی در آن نبود. ساختار پاسخ: '+shape);
-  }
-  const exact=items.find(item=>norm(item.lVal18AFC||item.lVal30||'')===q);
-  if(exact){
-   $('out').textContent='نماد دقیق پیدا شد؛ در حال بارگذاری تحلیل '+(exact.lVal18AFC||q)+'...';
-   await analyze(exact.insCode,exact.lVal18AFC||q);
-   return;
-  }
-  $('out').textContent='چند نماد مشابه پیدا شد؛ مورد درست را انتخاب کن:';
-  items.slice(0,10).forEach(item=>{
-   const button=document.createElement('button');
-   button.type='button';
-   button.textContent=(item.lVal18AFC||'نماد')+' - '+(item.lVal30||'');
-   button.addEventListener('click',()=>analyze(item.insCode,item.lVal18AFC||q));
-   $('list').appendChild(button);
+  $('out').textContent=r.instrumentSearch.length?'':'نمادی پیدا نشد.';
+  r.instrumentSearch.slice(0,8).forEach(s=>{
+   const b=document.createElement('button');
+   b.textContent=s.lVal18AFC+' - '+s.lVal30;
+   b.onclick=()=>analyze(s.insCode,s.lVal18AFC);
+   $('list').appendChild(b);
   });
- }catch(error){
-  $('out').textContent='جستجوی نماد ناموفق بود: '+(error&&error.message?error.message:String(error));
- }finally{
-  if(button)button.disabled=false;
- }
+ }catch(e){fail()}
 }
 
 async function scan(){
@@ -128,48 +82,6 @@ async function scan(){
  $('scan').disabled=false;
 }
 
-
-function ichimoku(days){
- const mid=(end,period)=>{
-  const a=days.slice(end-period+1,end+1);
-  if(a.length<period)return null;
-  return (Math.max(...a.map(d=>d.priceMax))+Math.min(...a.map(d=>d.priceMin)))/2;
- };
- const n=days.length-1,tenkan=mid(n,9),kijun=mid(n,26);
- const spanA=tenkan!=null&&kijun!=null?(tenkan+kijun)/2:null;
- const spanB=mid(n,52);
- const oldA=n>=26?(mid(n-26,9)+mid(n-26,26))/2:null;
- const oldB=n>=26?mid(n-26,52):null;
- const prevTenkan=mid(n-1,9),prevKijun=mid(n-1,26);
- const cloudTop=oldA==null||oldB==null?null:Math.max(oldA,oldB);
- const cloudBottom=oldA==null||oldB==null?null:Math.min(oldA,oldB);
- const close=days[n].pClosing,priorClose=n>=26?days[n-26].pClosing:null;
- const cross=prevTenkan!=null&&prevKijun!=null&&tenkan!=null&&kijun!=null?
-  (prevTenkan<=prevKijun&&tenkan>kijun?'تقاطع صعودی':
-   prevTenkan>=prevKijun&&tenkan<kijun?'تقاطع نزولی':'بدون تقاطع تازه'):'سابقه کافی نیست';
- const cloudState=cloudTop==null?'سابقه کافی نیست':
-  close>cloudTop?'قیمت بالای ابر (مثبت)':close<cloudBottom?'قیمت زیر ابر (منفی)':'قیمت داخل ابر (خنثی/ناحیه تصمیم)';
- const future=spanA==null||spanB==null?'نامشخص':spanA>spanB?'ابر آینده صعودی':spanA<spanB?'ابر آینده نزولی':'ابر آینده تخت';
- const chikou=priorClose==null?'سابقه کافی نیست':
-  close>priorClose?'چیکو بالاتر از قیمت ۲۶ دوره قبل':'چیکو پایین‌تر یا مساوی قیمت ۲۶ دوره قبل';
- let score=0;
- if(cloudTop!=null){if(close>cloudTop)score++;else if(close<cloudBottom)score--;}
- if(tenkan!=null&&kijun!=null){if(tenkan>kijun)score++;else if(tenkan<kijun)score--;}
- if(spanA!=null&&spanB!=null){if(spanA>spanB)score++;else if(spanA<spanB)score--;}
- if(priorClose!=null){if(close>priorClose)score++;else score--;}
- const signal=score>=3?'تمایل صعودی قوی':score>=1?'تمایل صعودی':score<=-3?'تمایل نزولی قوی':score<=-1?'تمایل نزولی':'خنثی؛ نیازمند تأیید';
- return 'ایچیموکو (۹،۲۶،۵۲)\\n'+
-  'تنکان‌سن: '+(tenkan?fa(tenkan)+' ریال':'نامشخص')+
-  ' | کیجون‌سن: '+(kijun?fa(kijun)+' ریال':'نامشخص')+'\\n'+
-  'ابر فعلی: '+(cloudBottom!=null?fa(cloudBottom)+' تا '+fa(cloudTop)+' ریال':'سابقه کافی نیست')+
-  ' | '+cloudState+'\\n'+
-  'ابر آینده: '+(spanA!=null&&spanB!=null?'A='+fa(spanA)+'، B='+fa(spanB)+' ریال':'نامشخص')+
-  ' | '+future+'\\n'+
-  'تقاطع تنکان/کیجون: '+cross+'\\n'+
-  chikou+'\\n'+
-  'جمع‌بندی ایچیموکو: '+signal+' ('+score+'/4)';
-}
-
 const sma=(a,p)=>a.map((_,i)=>i<p-1?null:a.slice(i-p+1,i+1).reduce((x,y)=>x+y)/p);
 function rsi(a,p=14){
  let g=0,l=0;
@@ -180,63 +92,37 @@ function rsi(a,p=14){
  return g+l?100*g/(g+l):50;
 }
 
-
-function calcCanSlim(){
- const now=Number($('epsNow').value),prev=Number($('epsPrev').value);
- if(!selectedSymbol){$('canResult').textContent='ابتدا یک نماد را جستجو و انتخاب کن.';return}
- if(!Number.isFinite(now)||!Number.isFinite(prev)||prev<=0){$('canResult').textContent='EPS هر دو فصل باید معتبر باشد و EPS سال قبل بزرگ‌تر از صفر باشد.';return}
- const growth=(now/prev-1)*100;
- $('canResult').textContent='رشد EPS فصلی نسبت به فصل مشابه سال قبل: '+(growth>=0?'+':'')+growth.toFixed(1)+'٪\\n'+
- (growth>=25?'رشد بیش از ۲۵٪؛ از نظر معیار C قابل توجه است.':growth>0?'رشد مثبت، اما کمتر از آستانه ۲۵٪ رایج در CAN SLIM.':growth===0?'بدون رشد':'افت سود؛ هشدار بنیادی');
- try{localStorage.setItem('canslim_'+selectedSymbol,JSON.stringify({now:now,prev:prev,growth:growth}))}catch(e){}
-}
-function loadCanSlim(name){
- selectedSymbol=name;
- $('canSymbol').textContent='نماد انتخاب‌شده: '+name;
- $('epsNow').value='';$('epsPrev').value='';$('canResult').textContent='EPS دو فصل را وارد کن.';
- try{
-  const d=JSON.parse(localStorage.getItem('canslim_'+name)||'null');
-  if(d){$('epsNow').value=d.now;$('epsPrev').value=d.prev;calcCanSlim()}
- }catch(e){}
-}
-
 async function analyze(code,name){
- loadCanSlim(name);
- $('list').textContent='';$('out').textContent='در حال دریافت اطلاعات قیمت و بنیادی...';
- codalLoad(name);
- let last;
+ finance(code,name);
+ $('list').textContent='';$('codal').textContent='';$('usd').textContent='';$('u').getContext('2d').clearRect(0,0,600,300);$('out').textContent='در حال دریافت...';
+ codal(name);
+ let last,profit=0,all=[];
  try{
   const days=await history(code);
+  all=days;
   if(days.length<50){$('out').textContent='سابقه‌ی معاملات کمتر از ۵۰ روز است.';return}
   const p=days.map(d=>d.pClosing),s20=sma(p,20),s50=sma(p,50);
   last=p[p.length-1];
-  const m20=s20[s20.length-1],m50=s50[s50.length-1],R=rsi(p);
+  const m20=s20[s20.length-1],m50=s50[s50.length-1],R=rsi(p),month=days.slice(-20);
   const trend=last>m20&&m20>m50?'صعودی':last<m20&&m20<m50?'نزولی':'خنثی / نامشخص';
   const state=R>70?'اشباع خرید':R<30?'اشباع فروش':'عادی';
-  const periods=[5,10,20,30,50,250];
-  const levels=periods.map(n=>{
-   const prev=days.slice(Math.max(0,days.length-1-n),days.length-1);
-   if(!prev.length)return 'سابقه کافی نیست';
-   const label=n===250?'یک‌سال (حدود ۲۵۰ روز معاملاتی)':n+' روزه';
-   return label+' | حمایت: '+fa(Math.min(...prev.map(d=>d.priceMin)))+
-    ' ریال | مقاومت: '+fa(Math.max(...prev.map(d=>d.priceMax)))+' ریال'+
-    (prev.length<n?' (داده موجود: '+prev.length+' روز)':'');
-  });
-  $('out').innerText=name+' (آخرین روز: '+days[days.length-1].dEven)+'\\n'+
-   'قیمت پایانی: '+fa(last)+' ریال\\n'+
-   'روند: '+trend+'\\n'+
-   'RSI: '+fa(R)+' ('+state+')\\n\\n'+
-   'سطوح حمایت و مقاومت بر اساس سقف و کف دوره‌های گذشته:\\n'+
-   levels.join('\\n')+'\\n\\n'+ichimoku(days)+'\\n\\n'+
-   'قیمت‌ها تعدیل‌نشده‌اند؛ یک‌سال معادل حدود ۲۵۰ روز معاملاتی است. این تحلیل توصیه‌ی خرید یا فروش نیست.';
+  $('out').innerText=name+' (آخرین روز: '+days[days.length-1].dEven+')\n'+
+   'قیمت پایانی: '+fa(last)+' ریال\n'+
+   'روند: '+trend+'\n'+
+   'RSI: '+fa(R)+' ('+state+')\n'+
+   'حمایت ۲۰ روزه: '+fa(Math.min(...month.map(d=>d.priceMin)))+'\n'+
+   'مقاومت ۲۰ روزه: '+fa(Math.max(...month.map(d=>d.priceMax)))+'\n'+
+   'قیمت‌ها تعدیل‌نشده‌اند. این تحلیل توصیه‌ی خرید یا فروش نیست.';
   draw([p,s20,s50].map(a=>a.slice(-120)));
  }catch(e){fail();return}
  try{
   const i=(await get('Instrument/GetInstrumentInfo/'+code)).instrumentInfo;
   const eps=Number(i.eps.estimatedEPS);
+  profit=eps&&i.zTitad?eps*i.zTitad:0;
   $('out').innerText+='\n\nبنیادی\nEPS: '+(eps||'نامشخص')+
    '\nP/E: '+(eps>0?(last/eps).toFixed(1):'نامشخص')+
-   '\nP/E گروه: '+(i.eps.sectorPE||'نامشخص');
+   '\nP/E گروه: '+(i.eps.sectorPE||'نامشخص')+
+   '\nسود ۱۲ ماهه (تقریبی): '+(eps&&i.zTitad?fa(eps*i.zTitad/1e10)+' میلیارد تومان':'نامشخص');
  }catch(e){$('out').innerText+='\nداده‌ی بنیادی دریافت نشد.'}
  try{
   const t=(await get('ClientType/GetClientType/'+code+'/1/0')).clientType;
@@ -247,113 +133,72 @@ async function analyze(code,name){
    '\nفروش حقوقی: '+fa(t.sell_N_Volume)+
    '\nقدرت خریدار به فروشنده: '+(isFinite(power)?power.toFixed(2):'نامشخص');
  }catch(e){$('out').innerText+='\nداده‌ی خرید و فروش دریافت نشد.'}
+ await dollar(all,profit);
 }
 
+function codal(name){
+ const symbol=name.replace(/ي/g,'ی').replace(/ك/g,'ک');
+ [['📄 صورت سود و زیان سالانه',12],['📄 گزارش ۳ ماهه',3],['📄 گزارش ۶ ماهه',6],['📄 گزارش ۹ ماهه',9]].forEach(([title,len])=>{
+  const a=document.createElement('a');
+  a.textContent=title;a.style.display='block';
+  a.href='https://www.codal.ir/ReportList.aspx?search&Symbol='+encodeURIComponent(symbol)+'&LetterType=6&Length='+len;
+  $('codal').appendChild(a);
+ });
+}
 
-let codalSeq=0,codalWait={};
-function codalFetch(url){
- return new Promise((resolve,reject)=>{
-  const id=++codalSeq;codalWait[id]={resolve,reject};
-  try{Android.getCodal(url,id)}catch(e){delete codalWait[id];reject(e)}
- });
+let rates;
+async function loadRates(){
+ if(rates)return rates;
+ const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/price_dollar_rl');
+ const list=r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))}))
+  .filter(x=>x.d&&x.v>0).sort((a,b)=>a.d-b.d);
+ if(!list.length)throw new Error('empty');
+ return rates=list;
 }
-function doneCodal(id,body){
- const p=codalWait[id];if(!p)return;delete codalWait[id];
+
+async function dollar(days,profit){
+ $('usd').textContent='در حال دریافت قیمت دلار...';
  try{
-  let d;try{d=JSON.parse(body)}catch(e){d=body}
-  if(d&&d.error)throw new Error(d.error);
-  if(d&&d.http_error)throw new Error('کد HTTP '+d.http_error+' از کدال');
-  p.resolve(d);
- }catch(e){p.reject(e)}
-}
-function codalUrl(params){
- return 'https://search.codal.ir/api/search/v2/q?'+Object.entries({
-  Audited:'true',AuditorRef:-1,Category:-1,Childs:'true',CompanyState:-1,CompanyType:-1,
-  Consolidatable:'true',IsNotAudited:'false',Length:-1,LetterType:-1,Mains:'true',
-  NotAudited:'true',NotConsolidatable:'true',PageNumber:1,Publisher:'false',
-  ReportingType:-1,TracingNo:-1,search:'true',...params
- }).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
-}
-function codalDatasource(html){
- const marker='var datasource = ';let p=html.indexOf(marker);if(p<0)return null;
- p+=marker.length;while(/\\s/.test(html[p]||''))p++;
- if(html[p]!=='{')return null;
- let depth=0,str=false,esc=false;
- for(let i=p;i<html.length;i++){
-  const c=html[i];
-  if(str){if(esc)esc=false;else if(c==='\\\\')esc=true;else if(c==='"')str=false;continue}
-  if(c==='"'){str=true;continue}
-  if(c==='{')depth++;if(c==='}')depth--;
-  if(depth===0){try{return JSON.parse(html.slice(p,i+1))}catch(e){return null}}
- }
- return null;
-}
-function codalRows(ds){
- const result=[];
- (ds.sheets||[]).forEach(sh=>(sh.tables||[]).forEach(t=>{
-  const groups={};
-  (t.cells||[]).forEach(c=>{if(c&&c.isVisible!==false) (groups[c.rowSequence||0]??=[]).push(c)});
-  const rows=Object.keys(groups).sort((a,b)=>Number(a)-Number(b)).map(k=>
-   groups[k].sort((a,b)=>(a.columnSequence||0)-(b.columnSequence||0)).map(c=>String(c.value??'').replace(/<[^>]*>/g,'').trim())
-  ).filter(r=>r.some(x=>x));
-  if(rows.length)result.push({title:t.title_Fa||sh.title_Fa||'جدول',rows});
- }));
- return result;
-}
-function showCodalTables(target,items,heading){
- let html='<h4 class="codal-period">'+heading+'</h4>';
- if(!items.length){$(target).innerHTML=html+'<p class="codal-note">گزارش قابل‌خواندن پیدا نشد.</p>';return}
- const groups=new Map();
- items.forEach((item,idx)=>(item.tables||[]).forEach(t=>{
-  const key=t.title||'جدول';
-  if(!groups.has(key))groups.set(key,[]);
-  groups.get(key).push({idx,item,table:t});
- }));
- if(!groups.size){$(target).innerHTML=html+items.map(x=>'<p class="codal-note">'+escHtml(x.label)+' — جدول استخراج نشد.</p>').join('');return}
- groups.forEach((entries,title)=>{
-  html+='<h4>'+escHtml(title)+'</h4><table class="codal-table"><thead><tr><th>شرح</th>';
-  items.forEach(x=>html+='<th>'+escHtml(x.period||x.label)+'</th>');
-  html+='</tr></thead><tbody>';
-  const labels=new Map();
-  entries.forEach(({idx,table})=>table.rows.forEach((r,ri)=>{
-   const label=(r[0]||('ردیف '+(ri+1))).trim();
-   if(!labels.has(label))labels.set(label,Array(items.length).fill(''));
-   labels.get(label)[idx]=r.slice(1).filter(Boolean).join(' | ')||'—';
-  }));
-  labels.forEach((values,label)=>{
-   html+='<tr><th>'+escHtml(label)+'</th>'+values.map(v=>'<td>'+escHtml(v||'—')+'</td>').join('')+'</tr>';
-  });
-  html+='</tbody></table>';
- });
- $(target).innerHTML=html;
-}
-function escHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function codalLoad(symbol){
- $('codalStatus').textContent='در حال دریافت گزارش‌های رسمی '+symbol+' از کدال...';
- $('codalQuarter').innerHTML='';$('codalMonthly').innerHTML='';
- try{
-  const tasks=[3,6,9,12].map(months=>codalFetch(codalUrl({Symbol:symbol,LetterType:6,Length:months})));
-  tasks.push(codalFetch(codalUrl({Symbol:symbol,LetterType:58,Length:1})));
-  const found=await Promise.all(tasks);
-  const quarterLetters=[];
-  found.slice(0,4).forEach((d,i)=>(d.Letters||[]).forEach(x=>quarterLetters.push({...x,_months:[3,6,9,12][i]})));
-  const unique=new Map();quarterLetters.forEach(x=>{if(!unique.has(x.TracingNo))unique.set(x.TracingNo,x)});
-  const q=Array.from(unique.values()).sort((a,b)=>String(b.SentDateTime||'').localeCompare(String(a.SentDateTime||''))).slice(0,8);
-  const months=(found[4].Letters||[]).slice(0,12);
-  async function readLetter(x){
-   const path=x.Url||'';if(!path)return {label:x.Title||'گزارش',period:x.SentDateTime,tables:[]};
-   const url=path.startsWith('http')?path:'https://www.codal.ir'+(path.startsWith('/')?path:'/'+path);
-   const html=await codalFetch(url);const ds=typeof html==='string'?codalDatasource(html):null;
-   return {label:x.Title||'گزارش',period:ds?(ds.periodEndToDate||''):(x.SentDateTime||''),tables:ds?codalRows(ds):[]};
+  const list=await loadRates();
+  const adj=days.map(d=>d.pClosing);
+  let factor=1;
+  for(let i=days.length-1;i>0;i--){
+   adj[i]=days[i].pClosing*factor;
+   factor*=days[i].priceYesterday/days[i-1].pClosing||1;
   }
-  const qr=await Promise.all(q.map(readLetter));
-  const mr=await Promise.all(months.map(readLetter));
-  showCodalTables('codalQuarter',qr,'صورت‌های مالی فصلی و میان‌دوره‌ای — گزارش‌های منتشرشده');
-  showCodalTables('codalMonthly',mr,'گزارش فعالیت ماهانه — ماه‌های منتشرشده');
-  $('codalStatus').textContent='داده‌ها از اطلاعیه‌های کدال دریافت شدند. مبالغ و واحدها مطابق خود گزارش ناشر هستند؛ دوره‌های ۶، ۹ و ۱۲ماهه معمولاً تجمعی‌اند و نباید با فصل مستقل اشتباه شوند.';
- }catch(e){
-  $('codalStatus').textContent='دریافت از کدال ناموفق بود: '+String(e)+'. دسترسی کدال ممکن است از اینترنت خارج ایران محدود باشد یا سرویس موقتاً پاسخ ندهد.';
- }
+  adj[0]=days[0].pClosing*factor;
+  const rows=[];let j=-1;
+  days.forEach((d,i)=>{
+   while(j+1<list.length&&list[j+1].d<=d.dEven)j++;
+   if(j>=0)rows.push({d:d.dEven,p:adj[i],r:list[j].v,u:adj[i]/list[j].v});
+  });
+  const end=rows[rows.length-1],now=end.r;
+  const us=x=>x.toLocaleString('en-US',{maximumFractionDigits:4})+' $';
+  const month=days.slice(-20);
+  const pct=(a,b)=>((a/b-1)*100).toFixed(0)+'٪';
+  let t='\nبه دلار (هر دلار '+fa(now/10)+' تومان)\n'+
+   'قیمت: '+us(days[days.length-1].pClosing/now)+'\n'+
+   'حمایت: '+us(Math.min(...month.map(d=>d.priceMin))/now)+'\n'+
+   'مقاومت: '+us(Math.max(...month.map(d=>d.priceMax))/now)+'\n'+
+   (profit?'سود ۱۲ ماهه: '+fa(profit/now/1e6)+' میلیون دلار\n':'')+
+   '\nبازده (ریالی | دلار | دلاری)\n';
+  [['۱ ماه',1],['۳ ماه',3],['۱ سال',12],['۳ سال',36],['۵ سال',60],['کل',0]].forEach(([title,m])=>{
+   let start=rows[0];
+   if(m){
+    const x=new Date(Math.floor(end.d/10000),Math.floor(end.d/100)%100-1-m,end.d%100);
+    const key=x.getFullYear()*10000+(x.getMonth()+1)*100+x.getDate();
+    if(rows[0].d>key)return;
+    start=rows.filter(q=>q.d<=key).pop();
+   }
+   t+=title+': '+pct(end.p,start.p)+' | '+pct(end.r,start.r)+' | '+pct(end.u,start.u)+'\n';
+  });
+  $('usd').innerText=t+'شروع داده: '+rows[0].d;
+  const x=$('u').getContext('2d'),vals=rows.map(q=>q.u);
+  const lo=Math.min(...vals),hi=Math.max(...vals);
+  x.strokeStyle='#4ade80';x.lineWidth=2;x.beginPath();
+  vals.forEach((v,i)=>x.lineTo(i*600/(vals.length-1||1),290-(v-lo)/(hi-lo||1)*280));
+  x.stroke();
+ }catch(e){$('usd').textContent='داده‌ی دلار دریافت نشد.'}
 }
 
 function draw(lines){
@@ -371,8 +216,155 @@ function draw(lines){
   x.stroke();
  });
 }
-$('go').addEventListener('click',search);
-$('q').addEventListener('keydown',event=>{if(event.key==='Enter')search();});
+const load=c=>{try{return JSON.parse(localStorage.getItem('fin_'+c))||{}}catch(e){return{}}};
+const num=t=>{t=t.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[,٬\s]/g,'');return t===''||isNaN(t)?null:Number(t)};
+function quarters(data){
+ const q={};
+ for(const y in data)data[y].forEach((v,i)=>{
+  const before=i?data[y][i-1]:0;
+  if(v!=null&&before!=null)q[y+'-'+(i+1)]=v-before;
+ });
+ return q;
+}
+const growth=(a,b)=>a==null||b==null||!b?null:(a-b)/Math.abs(b)*100;
+const pc=g=>g==null?'—':g.toFixed(0)+'٪';
+
+async function finance(code,name){
+ const box=$('fin');
+ box.innerHTML='<div class="card"><b>سود فصلی '+name+'</b><p>سود خالص تجمعی را از گزارش‌های کدال وارد کنید (میلیون ریال؛ زیان با علامت منفی).</p><input id="fy" inputmode="numeric" placeholder="سال مالی، مثلاً ۱۴۰۴"><br>'+[3,6,9,12].map(m=>'<input id="m'+m+'" placeholder="'+m+' ماهه">').join(' ')+'<button id="auto">دریافت خودکار از کدال</button><div id="st"></div><button id="save">ذخیره سال</button><div id="tbl"></div><canvas id="g" width="600" height="260"></canvas></div>';
+ let shares=0;
+ $('fy').onchange=()=>{const v=load(code)[num($('fy').value)]||[];[3,6,9,12].forEach((m,i)=>$('m'+m).value=v[i]??'')};
+ $('auto').onclick=()=>fromCodal(code,name,()=>shares);
+ $('save').onclick=()=>{
+  const y=num($('fy').value);
+  if(!y){alert('سال مالی را وارد کنید');return}
+  const d=load(code);d[y]=[3,6,9,12].map(m=>num($('m'+m).value));
+  try{localStorage.setItem('fin_'+code,JSON.stringify(d))}catch(e){alert('ذخیره نشد؛ حافظه‌ی WebView فعال نیست.');return}
+  show(code,shares);
+ };
+ show(code,0);
+ try{shares=(await get('Instrument/GetInstrumentInfo/'+code)).instrumentInfo.zTitad;if($('tbl'))show(code,shares)}catch(e){}
+}
+
+function show(code,shares){
+ const q=quarters(load(code)),keys=Object.keys(q).sort();
+ if(!keys.length){$('tbl').textContent='هنوز داده‌ای ثبت نشده است.';return}
+ let h='<table><tr><th>فصل</th><th>سود (م.ریال)</th><th>EPS فصل</th><th>سال قبل</th><th>رشد</th></tr>';
+ keys.forEach(k=>{
+  const [y,n]=k.split('-'),old=q[(y-1)+'-'+n];
+  h+='<tr><td>'+y+' ف'+n+'</td><td>'+fa(q[k])+'</td><td>'+(shares?fa(q[k]*1e6/shares):'—')+'</td><td>'+(old==null?'—':fa(old))+'</td><td>'+pc(growth(q[k],old))+'</td></tr>';
+ });
+ $('tbl').innerHTML=h+'</table><p>EPS با تعداد سهام فعلی حساب شده است. نمودار: سود هر فصل (سبز سود، قرمز زیان).</p>';
+ const x=$('g').getContext('2d'),v=keys.slice(-12).map(k=>q[k]);
+ const hi=Math.max(0,...v),lo=Math.min(0,...v),Y=a=>230-(a-lo)/(hi-lo||1)*220,w=600/v.length;
+ x.clearRect(0,0,600,260);x.font='14px Tahoma';x.textAlign='center';
+ v.forEach((a,i)=>{
+  x.fillStyle=a<0?'#f87171':'#4ade80';
+  x.fillRect(i*w+5,Math.min(Y(a),Y(0)),w-10,Math.abs(Y(a)-Y(0)));
+  x.fillStyle='#fff';x.fillText(keys.slice(-12)[i],i*w+w/2,252);
+ });
+}
+
+function adjusted(days){
+ const a=days.map(d=>d.pClosing);let f=1;
+ for(let i=days.length-1;i>0;i--){a[i]=days[i].pClosing*f;f*=days[i].priceYesterday/days[i-1].pClosing||1}
+ a[0]=days[0].pClosing*f;return a;
+}
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+
+async function canslim(){
+ $('cs').textContent='در حال بررسی...';
+ let M=null,market=null;
+ try{
+  const v=(await get('Index/GetIndexB2History/32097828799138957')).indexB2.sort((a,b)=>a.dEven-b.dEven).map(d=>d.xNivInuClMresIbs);
+  M=v[v.length-1]>avg(v.slice(-50));market=v[v.length-1]/v[v.length-121]-1;
+ }catch(e){}
+ const out=[],bad=[];
+ for(const name of $('box').value.split(/[،,]/).map(norm).filter(Boolean)){
+  try{
+   const s=(await find(name)).instrumentSearch.find(x=>norm(x.lVal18AFC)===name);
+   const d=s?await history(s.insCode):[];
+   if(d.length<121){bad.push(name);continue}
+   const p=adjusted(d),last=p[p.length-1],vol=d.map(x=>x.qTotTran5J);
+   const data=load(s.insCode),q=quarters(data),k=Object.keys(q).sort().pop();
+   let C=null,A=null,I=null;
+   if(k){const [y,n]=k.split('-'),g=growth(q[k],q[(y-1)+'-'+n]);if(g!=null)C=g>=25}
+   const years=Object.keys(data).filter(y=>data[y][3]!=null).sort();
+   const y=Number(years.pop());
+   const g1=growth(data[y]?.[3],data[y-1]?.[3]),g2=growth(data[y-1]?.[3],data[y-2]?.[3]);
+   if(g1!=null&&g2!=null)A=g1>=25&&g2>=25;
+   try{const t=(await get('ClientType/GetClientType/'+s.insCode+'/1/0')).clientType;I=t.buy_N_Volume>t.sell_N_Volume}catch(e){}
+   const f={C,A,N:last>=0.9*Math.max(...p.slice(-250)),S:avg(vol.slice(-5))>=1.4*avg(vol.slice(-50)),L:market==null?null:last/p[p.length-121]-1>market,I,M};
+   const vals=Object.values(f),ok=vals.filter(v=>v===true).length,known=vals.filter(v=>v!=null).length;
+   out.push({s,ok,known,f});
+  }catch(e){bad.push(name)}
+ }
+ out.sort((a,b)=>b.ok/b.known-a.ok/a.known||b.known-a.known);
+ $('cs').textContent='';
+ out.forEach((r,i)=>{
+  const b=document.createElement('button');
+  b.textContent=(i?'':'⭐ ')+r.s.lVal18AFC+' | '+r.ok+' از '+r.known+' | '+Object.entries(r.f).map(([k,v])=>k+(v==null?'؟':v?'✅':'❌')).join(' ');
+  b.onclick=()=>analyze(r.s.insCode,r.s.lVal18AFC);
+  $('cs').appendChild(b);
+ });
+ const note=document.createElement('p');
+ note.textContent=(out.length?'':'نتیجه‌ای به دست نیامد. ')+(bad.length?'بررسی نشد: '+bad.join('، ')+'. ':'')+'؟ یعنی داده کافی نیست. این رتبه‌بندی توصیه‌ی خرید نیست.';
+ $('cs').appendChild(note);
+}
+function getRaw(path){return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
+const en=t=>String(t).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/ي/g,'ی').replace(/ك/g,'ک');
+
+function period(title){
+ const t=en(title),d=t.match(/منتهی به\s*(\d{4})\/\d\d\/\d\d/);
+ if(!d||!t.includes('صورت')||t.includes('تلفیقی'))return null;
+ const m=t.match(/دوره\s*(\d+)\s*ماهه/);
+ const len=m?Number(m[1]):t.includes('سال مالی')?12:0;
+ return [3,6,9,12].includes(len)?{y:Number(d[1]),i:len/3-1}:null;
+}
+
+function netProfit(html){
+ const m=html.match(/var\s+datasource\s*=\s*(\{.*\});/);
+ if(!m)return null;
+ for(const sheet of JSON.parse(m[1]).sheets)for(const table of sheet.tables){
+  const label=table.cells.find(c=>/^سود\s*\(زیان\)\s*خالص$/.test(en(c.value).trim()));
+  if(!label)continue;
+  const c=table.cells.filter(c=>c.rowSequence===label.rowSequence&&c.columnSequence>label.columnSequence).sort((a,b)=>a.columnSequence-b.columnSequence)[0];
+  const v=c?Number(String(c.value).replace(/,/g,'')):NaN;
+  if(c&&c.value!==''&&isFinite(v))return v;
+ }
+ return null;
+}
+
+async function fromCodal(code,name,shares){
+ const st=$('st'),btn=$('auto');btn.disabled=true;
+ let got=0,failed=0,why='';
+ try{
+  const picks={};
+  for(let page=1;page<=3;page++){
+   st.textContent='فهرست گزارش‌ها، صفحه '+page+'...';
+   const r=JSON.parse(await getRaw('https://search.codal.ir/api/search/v2/q?Symbol='+encodeURIComponent(en(name))+'&LetterType=6&Childs=false&PageNumber='+page+'&search=true'));
+   for(const l of r.Letters){
+    const x=period(l.Title);
+    if(x&&l.Url&&!picks[x.y+'-'+x.i])picks[x.y+'-'+x.i]={...x,url:l.Url};
+   }
+   if(page>=r.Page)break;
+  }
+  const d=load(code),list=Object.values(picks);
+  for(let k=0;k<list.length;k++){
+   const x=list[k];
+   st.textContent='خواندن گزارش '+(k+1)+' از '+list.length+'...';
+   try{
+    const v=netProfit(await getRaw(new URL(x.url,'https://www.codal.ir').href+'&sheetId=1'));
+    if(v==null){failed++;continue}
+    d[x.y]=d[x.y]||[null,null,null,null];d[x.y][x.i]=v;got++;
+   }catch(e){failed++}
+  }
+  localStorage.setItem('fin_'+code,JSON.stringify(d));
+  show(code,shares());
+ }catch(e){why=' خطا: '+e.message}
+ st.textContent=got+' گزارش خوانده شد، '+failed+' ناموفق.'+why+' عددها را با کدال تطبیق دهید.';
+ btn.disabled=false;
+}
 </script>
 </body>
 </html>
