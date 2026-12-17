@@ -25,6 +25,7 @@ canvas{background:#0a0c10;border-radius:12px}
 </style>
 </head>
 <body>
+<div id="bar" style="position:sticky;top:0;display:flex;gap:4px;background:#0a0c10;padding:6px 0;font-size:12px;text-align:center;z-index:5"></div>
 <button id="lang" onclick="setLang()">English</button>
 <div style="display:flex;gap:8px"><button id="t1" onclick="tab(1)">بورس</button><button id="t2" onclick="tab(2)">سرمایه من</button></div>
 <div id="p1">
@@ -37,12 +38,14 @@ canvas{background:#0a0c10;border-radius:12px}
 <div id="res"></div>
 <button onclick="canslim()">انتخاب خودکار CAN SLIM از فهرست بالا</button>
 <div id="cs"></div>
+<button onclick="compare()" id="cmpb">مقایسه سودآوری و بنیاد فهرست من</button><div id="cmpr"></div>
 <h2>تحلیل نماد</h2>
 <input id="q" placeholder="نام نماد، مثلاً فولاد">
 <button id="go" onclick="search()">جستجو</button>
 <div id="list"></div>
 <div id="out"></div>
 <div id="ich" class="card"></div><div id="msg" class="card"></div><div id="mon" class="card"></div><div id="codal"></div>
+<div id="fa" class="card"></div>
 <div id="fin"></div>
 <div id="usd"></div>
 <canvas id="u" width="600" height="300"></canvas>
@@ -131,6 +134,7 @@ function rsi(a,p=14){
 
 async function analyze(code,name){
  finance(code,name);
+ fundamental(code,name);
  $('list').textContent='';$('codal').textContent='';$('usd').textContent='';$('u').getContext('2d').clearRect(0,0,600,300);$('out').textContent='در حال دریافت...';
  codal(name);
  let last,profit=0,all=[];
@@ -542,7 +546,7 @@ async function upper(all){
  }catch(e){st.textContent='فهرست بازار دریافت نشد. «اسکن فهرست من» را بزنید. '+e.message}
  busy=false;
 }
-const DICT={"قله‌های ۱ سال اخیر": "Peaks of the last year", "قله‌های ۲ سال اخیر": "Peaks of the last 2 years", "قله‌های کل سابقه (کندتر)": "Peaks of full history (slower)", "نمایش CAN SLIM سهم‌های آپر": "Show CAN SLIM for upper stocks", "اول اسکن آپر را بزنید.": "Run the upper scan first.", "بولینگر": "Bollinger", "میانگین ۲۰ روزه": "20-day average", "بورس": "Market", "سرمایه من": "My Portfolio", "آپر": "Upper", "سهم‌هایی که تا ۵٪ زیر یکی از قله‌هایشان هستند.": "Stocks up to 5% below one of their peaks.", "اسکن کل بازار": "Scan whole market", "اسکن فهرست من": "Scan my list", "توقف": "Stop", "رادار سقف": "Breakout radar", "بررسی مقاومت این نمادها": "Check resistance for these symbols", "انتخاب خودکار": "Auto pick", "از فهرست بالا": "from the list above", "تحلیل نماد": "Symbol analysis", "نام نماد، مثلاً فولاد": "Symbol in Persian, e.g. فولاد", "جستجو": "Search", "نمودار دوم: قیمت تعدیل‌شده به دلار (کل سابقه)": "Second chart: adjusted price in USD (full history)", "قیمت، میانگین ۲۰ روزه،": "price, 20-day average,", "میانگین ۵۰ روزه": "50-day average", "سهام": "Stock", "صندوق": "Fund", "طلا": "Gold", "ارز": "Currency", "وجه نقد": "Cash", "نام یا نماد": "Name or symbol", "تعداد (برای نقد: مبلغ)": "Quantity (for cash: amount)", "قیمت خرید واحد (ریال)": "Buy price per unit (IRR)", "قیمت فعلی واحد (ریال)": "Current price per unit (IRR)", "ثبت دارایی": "Add asset", "به‌روزرسانی قیمت سهام و صندوق": "Update stock and fund prices", "متن پشتیبان": "Backup text", "ساخت متن پشتیبان (کپی و نگه دارید)": "Create backup text (copy and keep it)", "بازیابی از متن": "Restore from text", "پاسخی نرسید": "No response", "دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.": "Could not get data. Turn off your VPN and try again.", "در حال جستجو...": "Searching...", "نمادی پیدا نشد.": "No symbol found.", "در حال بررسی...": "Checking...", "امتیاز": "score", "سقف": "High", "مقاومت": "Resistance", "فاصله": "Gap", "یک‌ساله": "1-year", "روزه": "day", "حجم": "Volume", "برابر": "x", "ورود پول حقیقی": "Retail money inflow", "نامشخص": "unknown", "میلیارد تومان": "billion toman", "حمایت": "Support", "حد ضرر پیشنهادی (۳٪ زیر حمایت)": "Suggested stop-loss (3% below support)", "بررسی نشد": "Not checked", "در حال دریافت...": "Loading...", "سابقه‌ی معاملات کمتر از ۵۰ روز است.": "Less than 50 days of history.", "صعودی": "Uptrend", "نزولی": "Downtrend", "خنثی / نامشخص": "Neutral / unclear", "اشباع خرید": "Overbought", "اشباع فروش": "Oversold", "عادی": "Normal", "آخرین روز": "last day", "قیمت پایانی": "Closing price", "ریال": "IRR", "روند": "Trend", "حمایت ۲۰ روزه": "20-day support", "مقاومت ۲۰ روزه": "20-day resistance", "نمودار و حمایت/مقاومت با قیمت تعدیل‌شده است. این تحلیل توصیه‌ی خرید یا فروش نیست.": "Chart and levels use adjusted prices. This is not buy or sell advice.", "بنیادی": "Fundamentals", "گروه": "sector", "سود ۱۲ ماهه (تقریبی)": "12-month profit (approx.)", "داده‌ی بنیادی دریافت نشد.": "Could not get fundamentals.", "خرید حقیقی": "Retail buy", "فروش حقیقی": "Retail sell", "خرید حقوقی": "Institutional buy", "فروش حقوقی": "Institutional sell", "قدرت خریدار به فروشنده": "Buyer/seller power", "داده‌ی خرید و فروش دریافت نشد.": "Could not get buy/sell data.", "صورت سود و زیان سالانه": "Annual income statement", "گزارش ۳ ماهه": "3-month report", "گزارش ۶ ماهه": "6-month report", "گزارش ۹ ماهه": "9-month report", "در حال دریافت قیمت دلار...": "Getting USD rate...", "به دلار (هر دلار": "In USD (1 USD =", "تومان": "toman", "قیمت": "Price", "سود ۱۲ ماهه": "12-month profit", "میلیون دلار": "million USD", "بازده (ریالی | دلار | دلاری)": "Return (IRR | USD rate | in USD)", "۱ ماه": "1 month", "۳ ماه": "3 months", "۱ سال": "1 year", "۳ سال": "3 years", "۵ سال": "5 years", "کل": "All", "شروع داده": "Data starts", "داده‌ی دلار دریافت نشد.": "Could not get USD data.", "سود": "Profit", "خودکار از کدال خوانده می‌شود. در صورت نیاز، سود خالص تجمعی را دستی وارد کنید (میلیون ریال؛ زیان با علامت منفی).": "Read automatically from Codal. If needed, enter cumulative net profit by hand (million IRR; losses negative).", "سال مالی، مثلاً ۱۴۰۴": "Fiscal year, e.g. 1404", "ماهه": "months", "دریافت خودکار از کدال": "Fetch from Codal", "ذخیره سال": "Save year", "منبع: کدال (سود و دارایی)، TSETMC (قیمت و تعداد سهام)": "Source: Codal (profit, assets), TSETMC (price, share count)", "سال مالی را وارد کنید": "Enter the fiscal year", "ذخیره نشد؛ حافظه‌ی WebView فعال نیست.": "Not saved; WebView storage is off.", "مقایسه فصل‌ها (م.ریال)": "Quarter comparison (M IRR)", "سال": "Year", "ف۱": "Q1", "ف۲": "Q2", "ف۳": "Q3", "ف۴": "Q4", "سرمایه (اسمی ۱۰۰۰ ریال)": "Share capital (par 1000 IRR)", "م.ریال": "M IRR", "جمع دارایی‌ها": "Total assets", "دارایی به سود سالانه": "Assets / annual profit", "سود فصلی ثبت نشده است.": "No quarterly profit yet.", "سود فصلی": "Quarterly profit", "فصل": "Quarter", "سود (م.ریال)": "Profit (M IRR)", "EPS فصل": "Quarter EPS", "سال قبل": "Last year", "رشد": "Growth", "نسبت به پارسال": "Ratio to last year", "ف": "Q", "EPS با تعداد سهام فعلی حساب شده است. نمودار: سود هر فصل (سبز سود، قرمز زیان).": "EPS uses the current share count. Chart: profit per quarter (green profit, red loss).", "از": "of", "نتیجه‌ای به دست نیامد.": "No results.", "؟ یعنی داده کافی نیست. این رتبه‌بندی توصیه‌ی خرید نیست.": "? means not enough data. This ranking is not buy advice.", "فهرست گزارش‌ها": "report list", "کدال: فهرست گزارش‌ها، صفحه": "Codal: report list, page", "پاسخ کدال JSON نیست": "Codal reply is not JSON", "هیچ صورت مالی برای": "No financial statement for", "پیدا نشد.": "not found.", "پیدا نشد": "not found", "متن گزارش": "report text", "کدال: خواندن گزارش": "Codal: reading report", "در بعضی گزارش‌ها سود خالص پیدا نشد.": "Net profit not found in some reports.", "خطا در": "Error in", "خطا": "Error", "گزارش خوانده شد،": "reports read,", "ناموفق.": "failed.", "عددها را با کدال تطبیق دهید.": "Verify the figures against Codal.", "سود سالانه‌ای ثبت نشده است.": "No annual profit yet.", "سود سالانه": "Annual profit", "سود خالص (م.ریال)": "Net profit (M IRR)", "ایچیموکو": "Ichimoku", "تنکان": "Tenkan", "کیجون": "Kijun", "سنکو": "Senkou", "قیمت بالای ابر (صعودی)": "Price above cloud (bullish)", "قیمت زیر ابر (نزولی)": "Price below cloud (bearish)", "قیمت داخل ابر (خنثی)": "Price inside cloud (neutral)", "برای ایچیموکو سابقه کافی نیست.": "Not enough history for Ichimoku.", "بازده ماهانه قیمت": "Monthly price return", "ماه": "Month", "پیام ناظر و افشا": "Supervisor messages and disclosures", "پیامی نیست.": "No messages.", "پیام ناظر دریافت نشد.": "Could not get supervisor messages.", "افشای تازه‌ای در صفحه اول کدال نیست.": "No recent disclosure on Codal's first page.", "افشا از کدال دریافت نشد.": "Could not get disclosures from Codal.", "نام، تعداد و قیمت خرید را وارد کنید": "Enter name, quantity and buy price", "به‌روز نشد": "Not updated", "دارایی": "Asset", "ارزش (ریال)": "Value (IRR)", "سهم": "Share", "سود/زیان": "Profit/Loss", "حذف": "Delete", "ارزش کل": "Total value", "سود و زیان": "Profit and loss", "بازده کل": "Total return", "میانگین سود ماهانه": "Average monthly profit", "از ماه دوم": "from the second month", "ارزش": "Value", "بازده": "Return", "بازیابی شد": "Restored", "متن پشتیبان معتبر نیست": "Invalid backup text", "در حال دریافت فهرست...": "Getting the list...", "بررسی": "Checking", "آپر:": "Upper:", "نماد (آپر)": "Symbol (Upper)", "قله": "Peak", "تاریخ قله": "Peak date", "متوقف شد.": "Stopped.", "تمام شد.": "Done.", "سهم آپر": "upper stocks", "نماد بررسی نشد": "symbols not checked", "نماد": "Symbol", "فهرست بازار دریافت نشد. «اسکن فهرست من» را بزنید.": "Could not get the market list. Tap \"Scan my list\"."};
+const DICT={"مقایسه سودآوری و بنیاد فهرست من":"Compare profitability and fundamentals of my list", "قله‌های ۱ سال اخیر": "Peaks of the last year", "قله‌های ۲ سال اخیر": "Peaks of the last 2 years", "قله‌های کل سابقه (کندتر)": "Peaks of full history (slower)", "نمایش CAN SLIM سهم‌های آپر": "Show CAN SLIM for upper stocks", "اول اسکن آپر را بزنید.": "Run the upper scan first.", "بولینگر": "Bollinger", "میانگین ۲۰ روزه": "20-day average", "بورس": "Market", "سرمایه من": "My Portfolio", "آپر": "Upper", "سهم‌هایی که تا ۵٪ زیر یکی از قله‌هایشان هستند.": "Stocks up to 5% below one of their peaks.", "اسکن کل بازار": "Scan whole market", "اسکن فهرست من": "Scan my list", "توقف": "Stop", "رادار سقف": "Breakout radar", "بررسی مقاومت این نمادها": "Check resistance for these symbols", "انتخاب خودکار": "Auto pick", "از فهرست بالا": "from the list above", "تحلیل نماد": "Symbol analysis", "نام نماد، مثلاً فولاد": "Symbol in Persian, e.g. فولاد", "جستجو": "Search", "نمودار دوم: قیمت تعدیل‌شده به دلار (کل سابقه)": "Second chart: adjusted price in USD (full history)", "قیمت، میانگین ۲۰ روزه،": "price, 20-day average,", "میانگین ۵۰ روزه": "50-day average", "سهام": "Stock", "صندوق": "Fund", "طلا": "Gold", "ارز": "Currency", "وجه نقد": "Cash", "نام یا نماد": "Name or symbol", "تعداد (برای نقد: مبلغ)": "Quantity (for cash: amount)", "قیمت خرید واحد (ریال)": "Buy price per unit (IRR)", "قیمت فعلی واحد (ریال)": "Current price per unit (IRR)", "ثبت دارایی": "Add asset", "به‌روزرسانی قیمت سهام و صندوق": "Update stock and fund prices", "متن پشتیبان": "Backup text", "ساخت متن پشتیبان (کپی و نگه دارید)": "Create backup text (copy and keep it)", "بازیابی از متن": "Restore from text", "پاسخی نرسید": "No response", "دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.": "Could not get data. Turn off your VPN and try again.", "در حال جستجو...": "Searching...", "نمادی پیدا نشد.": "No symbol found.", "در حال بررسی...": "Checking...", "امتیاز": "score", "سقف": "High", "مقاومت": "Resistance", "فاصله": "Gap", "یک‌ساله": "1-year", "روزه": "day", "حجم": "Volume", "برابر": "x", "ورود پول حقیقی": "Retail money inflow", "نامشخص": "unknown", "میلیارد تومان": "billion toman", "حمایت": "Support", "حد ضرر پیشنهادی (۳٪ زیر حمایت)": "Suggested stop-loss (3% below support)", "بررسی نشد": "Not checked", "در حال دریافت...": "Loading...", "سابقه‌ی معاملات کمتر از ۵۰ روز است.": "Less than 50 days of history.", "صعودی": "Uptrend", "نزولی": "Downtrend", "خنثی / نامشخص": "Neutral / unclear", "اشباع خرید": "Overbought", "اشباع فروش": "Oversold", "عادی": "Normal", "آخرین روز": "last day", "قیمت پایانی": "Closing price", "ریال": "IRR", "روند": "Trend", "حمایت ۲۰ روزه": "20-day support", "مقاومت ۲۰ روزه": "20-day resistance", "نمودار و حمایت/مقاومت با قیمت تعدیل‌شده است. این تحلیل توصیه‌ی خرید یا فروش نیست.": "Chart and levels use adjusted prices. This is not buy or sell advice.", "بنیادی": "Fundamentals", "گروه": "sector", "سود ۱۲ ماهه (تقریبی)": "12-month profit (approx.)", "داده‌ی بنیادی دریافت نشد.": "Could not get fundamentals.", "خرید حقیقی": "Retail buy", "فروش حقیقی": "Retail sell", "خرید حقوقی": "Institutional buy", "فروش حقوقی": "Institutional sell", "قدرت خریدار به فروشنده": "Buyer/seller power", "داده‌ی خرید و فروش دریافت نشد.": "Could not get buy/sell data.", "صورت سود و زیان سالانه": "Annual income statement", "گزارش ۳ ماهه": "3-month report", "گزارش ۶ ماهه": "6-month report", "گزارش ۹ ماهه": "9-month report", "در حال دریافت قیمت دلار...": "Getting USD rate...", "به دلار (هر دلار": "In USD (1 USD =", "تومان": "toman", "قیمت": "Price", "سود ۱۲ ماهه": "12-month profit", "میلیون دلار": "million USD", "بازده (ریالی | دلار | دلاری)": "Return (IRR | USD rate | in USD)", "۱ ماه": "1 month", "۳ ماه": "3 months", "۱ سال": "1 year", "۳ سال": "3 years", "۵ سال": "5 years", "کل": "All", "شروع داده": "Data starts", "داده‌ی دلار دریافت نشد.": "Could not get USD data.", "سود": "Profit", "خودکار از کدال خوانده می‌شود. در صورت نیاز، سود خالص تجمعی را دستی وارد کنید (میلیون ریال؛ زیان با علامت منفی).": "Read automatically from Codal. If needed, enter cumulative net profit by hand (million IRR; losses negative).", "سال مالی، مثلاً ۱۴۰۴": "Fiscal year, e.g. 1404", "ماهه": "months", "دریافت خودکار از کدال": "Fetch from Codal", "ذخیره سال": "Save year", "منبع: کدال (سود و دارایی)، TSETMC (قیمت و تعداد سهام)": "Source: Codal (profit, assets), TSETMC (price, share count)", "سال مالی را وارد کنید": "Enter the fiscal year", "ذخیره نشد؛ حافظه‌ی WebView فعال نیست.": "Not saved; WebView storage is off.", "مقایسه فصل‌ها (م.ریال)": "Quarter comparison (M IRR)", "سال": "Year", "ف۱": "Q1", "ف۲": "Q2", "ف۳": "Q3", "ف۴": "Q4", "سرمایه (اسمی ۱۰۰۰ ریال)": "Share capital (par 1000 IRR)", "م.ریال": "M IRR", "جمع دارایی‌ها": "Total assets", "دارایی به سود سالانه": "Assets / annual profit", "سود فصلی ثبت نشده است.": "No quarterly profit yet.", "سود فصلی": "Quarterly profit", "فصل": "Quarter", "سود (م.ریال)": "Profit (M IRR)", "EPS فصل": "Quarter EPS", "سال قبل": "Last year", "رشد": "Growth", "نسبت به پارسال": "Ratio to last year", "ف": "Q", "EPS با تعداد سهام فعلی حساب شده است. نمودار: سود هر فصل (سبز سود، قرمز زیان).": "EPS uses the current share count. Chart: profit per quarter (green profit, red loss).", "از": "of", "نتیجه‌ای به دست نیامد.": "No results.", "؟ یعنی داده کافی نیست. این رتبه‌بندی توصیه‌ی خرید نیست.": "? means not enough data. This ranking is not buy advice.", "فهرست گزارش‌ها": "report list", "کدال: فهرست گزارش‌ها، صفحه": "Codal: report list, page", "پاسخ کدال JSON نیست": "Codal reply is not JSON", "هیچ صورت مالی برای": "No financial statement for", "پیدا نشد.": "not found.", "پیدا نشد": "not found", "متن گزارش": "report text", "کدال: خواندن گزارش": "Codal: reading report", "در بعضی گزارش‌ها سود خالص پیدا نشد.": "Net profit not found in some reports.", "خطا در": "Error in", "خطا": "Error", "گزارش خوانده شد،": "reports read,", "ناموفق.": "failed.", "عددها را با کدال تطبیق دهید.": "Verify the figures against Codal.", "سود سالانه‌ای ثبت نشده است.": "No annual profit yet.", "سود سالانه": "Annual profit", "سود خالص (م.ریال)": "Net profit (M IRR)", "ایچیموکو": "Ichimoku", "تنکان": "Tenkan", "کیجون": "Kijun", "سنکو": "Senkou", "قیمت بالای ابر (صعودی)": "Price above cloud (bullish)", "قیمت زیر ابر (نزولی)": "Price below cloud (bearish)", "قیمت داخل ابر (خنثی)": "Price inside cloud (neutral)", "برای ایچیموکو سابقه کافی نیست.": "Not enough history for Ichimoku.", "بازده ماهانه قیمت": "Monthly price return", "ماه": "Month", "پیام ناظر و افشا": "Supervisor messages and disclosures", "پیامی نیست.": "No messages.", "پیام ناظر دریافت نشد.": "Could not get supervisor messages.", "افشای تازه‌ای در صفحه اول کدال نیست.": "No recent disclosure on Codal's first page.", "افشا از کدال دریافت نشد.": "Could not get disclosures from Codal.", "نام، تعداد و قیمت خرید را وارد کنید": "Enter name, quantity and buy price", "به‌روز نشد": "Not updated", "دارایی": "Asset", "ارزش (ریال)": "Value (IRR)", "سهم": "Share", "سود/زیان": "Profit/Loss", "حذف": "Delete", "ارزش کل": "Total value", "سود و زیان": "Profit and loss", "بازده کل": "Total return", "میانگین سود ماهانه": "Average monthly profit", "از ماه دوم": "from the second month", "ارزش": "Value", "بازده": "Return", "بازیابی شد": "Restored", "متن پشتیبان معتبر نیست": "Invalid backup text", "در حال دریافت فهرست...": "Getting the list...", "بررسی": "Checking", "آپر:": "Upper:", "نماد (آپر)": "Symbol (Upper)", "قله": "Peak", "تاریخ قله": "Peak date", "متوقف شد.": "Stopped.", "تمام شد.": "Done.", "سهم آپر": "upper stocks", "نماد بررسی نشد": "symbols not checked", "نماد": "Symbol", "فهرست بازار دریافت نشد. «اسکن فهرست من» را بزنید.": "Could not get the market list. Tap \"Scan my list\"."};
 const L='\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC\u200c';
 const RE=new RegExp('(^|[^'+L+'])('+Object.keys(DICT).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')).join('|')+')(?!['+L+'])','g');
 const tr=t=>String(t).replace(RE,(m,p,k)=>p+DICT[k]).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/٪/g,'%').replace(/،(?= |$)/g,',');
@@ -561,7 +565,106 @@ if(EN){
  translate(document.body);
  new MutationObserver(list=>list.forEach(m=>m.type==='characterData'?translate(m.target):m.addedNodes.forEach(translate))).observe(document.body,{childList:true,subtree:true,characterData:true});
 }
-portfolio();tab(1);
+const T=(f,e)=>EN?e:f;
+async function ticker(){
+ const items=[[T('دلار','USD'),async()=>{const r=await quote('price_dollar_rl');return [r[0]/10,r[1]/10]}],
+  [T('انس طلا','Gold oz'),()=>quote('ons')],
+  [T('شاخص کل','TEDPIX'),async()=>{const v=(await cached('Index/GetIndexB2History/32097828799138957')).indexB2.slice().sort((a,b)=>b.dEven-a.dEven);return [v[0].xNivInuClMresIbs,v[1].xNivInuClMresIbs]}]];
+ const out=await Promise.all(items.map(async([title,fn])=>{
+  try{const [a,b]=await fn(),g=(a/b-1)*100;return title+'<br>'+fa(a)+'<br><span style="color:'+(g<0?'#f87171':'#4ade80')+'">'+(g<0?'▼ ':'▲ ')+Math.abs(g).toFixed(1)+'%</span>'}catch(e){return title+'<br>—'}
+ }));
+ $('bar').innerHTML=out.map(t=>'<div style="flex:1">'+t+'</div>').join('');
+}
+async function quote(key){
+ const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/'+key);
+ const l=r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))})).filter(x=>x.d&&x.v>0).sort((a,b)=>b.d-a.d);
+ return [l[0].v,l[1].v];
+}
+// [امسال، سال قبل] برای یک ردیف صورت مالی
+function row(html,re){
+ const m=html.match(/var\s+datasource\s*=\s*(\{.*\});/);
+ if(m)for(const sh of JSON.parse(m[1]).sheets)for(const t of sh.tables){
+  const l=t.cells.find(c=>re.test(en(c.value).replace(/\u200c/g,' ').trim()));
+  if(!l)continue;
+  const v=t.cells.filter(c=>c.rowSequence===l.rowSequence&&c.columnSequence>l.columnSequence).sort((a,b)=>a.columnSequence-b.columnSequence)
+   .map(c=>en(c.value).replace(/,/g,'').replace(/^\((.*)\)$/,'-$1').trim()).map(x=>x!==''&&isFinite(Number(x))?Number(x):null);
+  if(v[0]!=null)return [v[0],v[1]??null];
+ }
+ return [null,null];
+}
+const FIELDS={1:{rev:/^درآمدهای\s*عملیاتی$/,gross:/^سود\s*\(زیان\)\s*ناخالص$/,op:/^سود\s*\(زیان\)\s*عملیاتی$/,ni:/^سود\s*\(زیان\)\s*خالص(\s*دوره)?$/},
+ 0:{ta:/^جمع\s*دارایی\s*ها$/,ca:/^جمع\s*دارایی\s*های\s*جاری$/,inv:/^موجودی\s*مواد\s*و\s*کالا$/,cl:/^جمع\s*بدهی\s*های\s*جاری$/,tl:/^جمع\s*بدهی\s*ها$/,eq:/^جمع\s*حقوق\s*(مالکانه|صاحبان\s*سهام)$/,re:/^سود\s*(\(زیان\))?\s*انباشته$/},
+ 9:{cfo:/^جریان\s*خالص\s*ورود\s*\(خروج\)\s*نقد\s*حاصل\s*از\s*فعالیت\s*های\s*عملیاتی$/}};
+const fcache={};
+async function statements(name){
+ if(fcache[name])return fcache[name];
+ let best=null;
+ for(let page=1;page<=3;page++){
+  const r=JSON.parse(await getRaw('https://search.codal.ir/api/search/v2/q?Symbol='+encodeURIComponent(en(name))+'&LetterType=6&Childs=false&PageNumber='+page+'&search=true'));
+  for(const l of r.Letters){const x=period(l.Title);if(x&&x.i===3&&l.Url&&(!best||x.y>best.y))best={y:x.y,url:l.Url}}
+  if(best||page>=r.Page)break;
+ }
+ if(!best)throw new Error(T('گزارش سالانه پیدا نشد','No annual report found'));
+ const o={year:best.y},url=new URL(best.url,'https://www.codal.ir').href;
+ for(const id in FIELDS){
+  let h='';try{h=await getRaw(url+'&sheetId='+id)}catch(e){}
+  for(const k in FIELDS[id])o[k]=row(h,FIELDS[id][k]);
+ }
+ if(o.ni[0]==null&&o.ta[0]==null)throw new Error(T('ردیف‌های صورت مالی خوانده نشد','Could not read the statement rows'));
+ return fcache[name]=o;
+}
+const div=(a,b)=>a==null||b==null||!b?null:a/b;
+function ratios(o,price,shares){
+ const g=(k,i=0)=>o[k][i],cap=price*shares/1e6,eps=div(g('ni')*1e6,shares),bv=div(g('eq')*1e6,shares);
+ const pos=v=>v==null?null:v>0,up=(a,b)=>a==null||b==null?null:a>b;
+ const roa=i=>div(g('ni',i),g('ta',i)),cur=i=>div(g('ca',i),g('cl',i)),lev=i=>div(g('tl',i),g('ta',i)),gm=i=>div(g('gross',i),g('rev',i)),turn=i=>div(g('rev',i),g('ta',i));
+ // پیوتروسکی: ۸ معیار قابل محاسبه از ۹ معیار
+ const F=[pos(roa(0)),pos(g('cfo')),up(roa(0),roa(1)),up(g('cfo'),g('ni')),up(lev(1),lev(0)),up(cur(0),cur(1)),up(gm(0),gm(1)),up(turn(0),turn(1))];
+ const all=['ca','cl','re','op','ta','eq','tl'].every(k=>g(k)!=null)&&g('ta')&&g('tl');
+ const Z=all?6.56*(g('ca')-g('cl'))/g('ta')+3.26*g('re')/g('ta')+6.72*g('op')/g('ta')+1.05*g('eq')/g('tl'):null;
+ return {gm:gm(0),om:div(g('op'),g('rev')),nm:div(g('ni'),g('rev')),roe:g('eq')>0?div(g('ni'),g('eq')):null,roa:roa(0),
+  cur:cur(0),quick:g('inv')==null?null:div(g('ca')-g('inv'),g('cl')),lev:lev(0),de:g('eq')>0?div(g('tl'),g('eq')):null,turn:turn(0),
+  pe:g('ni')>0?cap/g('ni'):null,pb:g('eq')>0?cap/g('eq'):null,ps:div(cap,g('rev')),
+  rg:growth(g('rev'),g('rev',1)),ng:growth(g('ni'),g('ni',1)),graham:eps>0&&bv>0?Math.sqrt(22.5*eps*bv):null,
+  F:F.filter(v=>v===true).length,known:F.filter(v=>v!=null).length,Z};
+}
+const P=v=>v==null?'—':(v*100).toFixed(1)+'%',N=v=>v==null?'—':v.toFixed(2);
+async function facts(code,name){
+ const [o,i,d]=await Promise.all([statements(name),cached('Instrument/GetInstrumentInfo/'+code),history(code,5)]);
+ const price=d[d.length-1].pClosing;
+ return {o,price,r:ratios(o,price,i.instrumentInfo.zTitad)};
+}
+async function fundamental(code,name){
+ const box=$('fa');box.textContent=T('تحلیل بنیادی: در حال خواندن کدال...','Fundamentals: reading Codal...');
+ const tag=box.dataset.code=code;
+ try{
+  const {o,price,r}=await facts(code,name);
+  if(box.dataset.code!==tag)return;
+  const t=(title,rows)=>'<b>'+title+'</b>'+table([T('شاخص','Metric'),T('مقدار','Value')],rows);
+  box.innerHTML='<b>'+T('تحلیل بنیادی، سال مالی ','Fundamentals, fiscal year ')+o.year+'</b><br>'+
+  t(T('سودآوری','Profitability'),[[T('حاشیه سود ناخالص','Gross margin'),P(r.gm)],[T('حاشیه سود عملیاتی','Operating margin'),P(r.om)],[T('حاشیه سود خالص','Net margin'),P(r.nm)],['ROE',P(r.roe)],['ROA',P(r.roa)]])+
+  t(T('رشد','Growth'),[[T('رشد فروش','Revenue growth'),pc(r.rg)],[T('رشد سود خالص','Net profit growth'),pc(r.ng)]])+
+  t(T('نقدینگی و بدهی','Liquidity and debt'),[[T('نسبت جاری','Current ratio'),N(r.cur)],[T('نسبت آنی','Quick ratio'),N(r.quick)],[T('بدهی به دارایی','Debt / assets'),P(r.lev)],[T('بدهی به حقوق مالکانه','Debt / equity'),N(r.de)],[T('گردش دارایی','Asset turnover'),N(r.turn)]])+
+  t(T('ارزش‌گذاری','Valuation'),[['P/E',N(r.pe)],['P/B',N(r.pb)],['P/S',N(r.ps)],[T('عدد گراهام (ریال)','Graham number (IRR)'),r.graham?fa(r.graham):'—'],[T('قیمت فعلی (ریال)','Current price (IRR)'),fa(price)]])+
+  t(T('سلامت مالی','Financial health'),[[T('امتیاز پیوتروسکی','Piotroski score'),r.F+' / '+r.known],[T('آلتمن Z″','Altman Z″'),r.Z==null?'—':N(r.Z)+' '+(r.Z>2.6?T('(امن)','(safe)'):r.Z<1.1?T('(پرخطر)','(distress)'):T('(خاکستری)','(grey)'))]])+
+  '<p>'+T('— یعنی داده خوانده نشد. با تورم بالا، رشد ریالی لزوماً رشد واقعی نیست. این توصیه‌ی خرید یا فروش نیست.','— means data was not read. With high inflation, growth in rials is not necessarily real growth. Not buy or sell advice.')+'</p>';
+ }catch(e){if(box.dataset.code===tag)box.textContent=T('تحلیل بنیادی انجام نشد: ','Fundamentals failed: ')+e.message}
+}
+async function compare(){
+ const b=$('cmpb'),box=$('cmpr'),rows=[],bad=[];b.disabled=true;
+ const names=$('box').value.split(/[،,]/).map(norm).filter(Boolean);
+ for(let k=0;k<names.length;k++){
+  box.textContent=T('بررسی ','Checking ')+(k+1)+' / '+names.length;
+  try{
+   const s=(await find(names[k])).instrumentSearch.find(x=>norm(x.lVal18AFC)===names[k]);
+   rows.push({name:names[k],...(await facts(s.insCode,names[k])).r});
+  }catch(e){bad.push(names[k])}
+ }
+ rows.sort((a,b)=>(b.roe??-1e9)-(a.roe??-1e9));
+ box.innerHTML='<div style="overflow-x:auto">'+table([T('نماد','Symbol'),'ROE',T('حاشیه خالص','Net margin'),T('رشد سود','Profit growth'),'P/E',T('پیوتروسکی','Piotroski')],rows.map(r=>[r.name,P(r.roe),P(r.nm),pc(r.ng),N(r.pe),r.F+'/'+r.known]))+'</div>'+(bad.length?'<p>'+T('بررسی نشد: ','Not checked: ')+bad.join('، ')+'</p>':'');
+ b.disabled=false;
+}
+portfolio();tab(1);ticker();setInterval(ticker,300000);
 </script>
 </body>
 </html>
