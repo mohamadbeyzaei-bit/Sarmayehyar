@@ -31,6 +31,7 @@ canvas{background:#0a0c10;border-radius:12px}
 <button id="lang" onclick="setLang()">English</button>
 <div style="display:flex;gap:8px"><button id="t1" onclick="tab(1)">بورس</button><button id="t2" onclick="tab(2)">سرمایه من</button><button id="t3" onclick="tab(3)">بازارها</button></div>
 <div id="p1">
+<div id="hunt"></div>
 <h2 id="sgh">پیشنهادها</h2>
 <div class="card"><button id="sgb" onclick="suggest()">ساخت پیشنهادها (فهرست من + آپرها)</button><div id="sg"></div><div id="sgcs" hidden></div></div>
 <h2>آپر</h2><p>سهم‌هایی که تا ۵٪ زیر یکی از قله‌هایشان هستند.</p>
@@ -791,7 +792,98 @@ async function returns(){
  }
  box.innerHTML='<div style="overflow-x:auto">'+table([T('بازار','Market'),T('قیمت (تومان)','Price (toman)'),T('۱ ماه','1m'),T('۳ ماه','3m'),T('۱ سال','1y'),T('۳ سال','3y')],rows)+'</div><p>'+T('بازده ملک و خودرو از ثبت‌های خودتان، در جدول‌های پایین (ستون تغییر) دیده می‌شود.','Property and car returns come from your own entries, in the Change column below.')+'</p>';
 }
-markets();portfolio();tab(1);showSuggest();ticker();setInterval(ticker,20000);
+const HZ={s:10,m:20,l:60},RISK={low:{val:5e11,stop:3},mid:{val:2e11,stop:5},high:{val:5e10,stop:8}};
+let huntStop=false;
+function huntUI(){
+ const o=(v,t)=>'<option value="'+v+'">'+t+'</option>';
+ $('hunt').innerHTML='<h2>'+T('شکار سهم','Stock hunter')+'</h2><div class="card">'+T('افق معامله','Horizon')+'<select id="hz">'+o('s',T('۳ تا ۷ روز','3–7 days'))+o('m',T('۱ تا ۴ هفته','1–4 weeks'))+o('l',T('۱ تا ۳ ماه','1–3 months'))+'</select>'+T('ریسک قابل قبول','Risk')+'<select id="rk">'+o('low',T('کم','Low'))+o('mid',T('متوسط','Medium'))+o('high',T('زیاد','High'))+'</select><button id="hb" onclick="hunt()">'+T('اسکن امروز کل بازار','Scan the whole market')+'</button><button onclick="huntStop=true">'+T('توقف','Stop')+'</button><div id="hs"></div><div id="hr"></div></div>';
+ const c=read('hzr',['m','mid']);$('hz').value=c[0];$('rk').value=c[1];showHunt();
+}
+// آخرین گزارش میان‌دوره‌ای: ستون دوم همان دوره‌ی سال قبل است
+async function interim(name){
+ const r=JSON.parse(await getRaw('https://search.codal.ir/api/search/v2/q?Symbol='+encodeURIComponent(en(name))+'&LetterType=6&Childs=false&PageNumber=1&search=true'));
+ const l=r.Letters.map(x=>({...period(x.Title),url:x.Url})).filter(x=>x.y&&x.url).sort((a,b)=>b.y-a.y||b.i-a.i)[0];
+ if(!l)return {};
+ const h=await getRaw(new URL(l.url,'https://www.codal.ir').href+'&sheetId=1');
+ const ni=row(h,FIELDS[1].ni),rev=row(h,FIELDS[1].rev),g=row(h,FIELDS[1].gross);
+ const up=(a,b)=>a==null||b==null?null:a>b;
+ return {ng:growth(ni[0],ni[1]),rg:growth(rev[0],rev[1]),margin:up(div(g[0],rev[0]),div(g[1],rev[1]))};
+}
+function setup(d,w){
+ const L=d.length,t=d[L-1],p=d.map(v=>v.pClosing),now=t.pDrCotVal;
+ const res=Math.max(...d.slice(L-4-w,L-4).map(v=>v.priceMax));
+ const base=d.slice(L-4,L-1).every(v=>v.priceMax<=res*1.005);
+ const vol=div(t.qTotTran5J,avg(d.slice(L-21,L-1).map(v=>v.qTotTran5J)))||0;
+ const R=rsi(p),past=Math.min(...Array.from({length:10},(_,i)=>rsi(p.slice(0,L-i))));
+ const high=Math.max(...d.slice(-60).map(v=>v.priceMax));
+ return {now,res,base,vol,R,broke:now>=res*1.02,near:now>=res*.95,m20:avg(p.slice(-20)),m50:avg(p.slice(-50)),
+  back:now<=high*.9&&past<40&&R>past&&p[L-1]>avg(p.slice(-5))};
+}
+async function hunt(){
+ const b=$('hb'),st=$('hs'),hz=$('hz').value,rk=$('rk').value,cfg=RISK[rk];
+ save('hzr',[hz,rk]);b.disabled=true;huntStop=false;
+ try{
+  st.textContent=T('دریافت فهرست بازار...','Getting the market list...');
+  const r=await get('ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4&showTraded=true&withBestLimits=false');
+  const uni=r.marketwatch.filter(x=>x.lva&&!/[0-9۰-۹]$/.test(x.lva)).sort((a,b)=>(b.qtc||0)-(a.qtc||0)).slice(0,300);
+  const all=[];let n=0,fail=0;
+  await pool(uni,async x=>{
+   try{
+    const d=adj(await history(x.insCode,100));
+    if(d.length>=HZ.l+5){
+     const t=d[d.length-1],info=(await cached('Instrument/GetInstrumentInfo/'+x.insCode)).instrumentInfo;
+     all.push({code:x.insCode,name:x.lva,date:t.dEven,value:t.qTotCap,info,sec:info.sector?.cSecVal,up:t.pClosing>d[d.length-21].pClosing,...setup(d,HZ[hz])});
+    }
+   }catch(e){fail++}
+   st.textContent=T('مرحله ۱: ','Stage 1: ')+(++n)+' / '+uni.length;
+  },()=>huntStop);
+  if(!all.length)throw new Error(T('داده‌ای دریافت نشد','No data received'));
+  const date=Math.max(...all.map(x=>x.date));
+  const pre=all.filter(x=>x.date===date&&!(x.value<cfg.val)&&!(rk==='low'&&x.R>70)&&((x.vol>=1.5&&x.near)||x.back));
+  const cands=[];n=0;
+  await pool(pre,async x=>{
+   try{
+    const t=(await cached('ClientType/GetClientType/'+x.code+'/1/0')).clientType;
+    x.money=(t.buy_I_Volume-t.sell_I_Volume)*x.now/1e10;x.power=div(t.buy_I_Volume/t.buy_CountI,t.sell_I_Volume/t.sell_CountI);
+    if(x.money>0)cands.push(x);
+   }catch(e){fail++}
+   st.textContent=T('مرحله ۲، پول حقیقی: ','Stage 2, money flow: ')+(++n)+' / '+pre.length;
+  },()=>huntStop);
+  cands.sort((a,b)=>b.vol-a.vol);
+  const top=cands.slice(0,40);
+  for(let i=0;i<top.length&&!huntStop;i++){
+   const x=top[i];st.textContent=T('مرحله ۳، بنیاد: ','Stage 3, fundamentals: ')+(i+1)+' / '+top.length;
+   let f={};try{f=await interim(norm(x.name))}catch(e){}
+   const eps=Number(x.info.eps?.estimatedEPS)||null,spe=Number(x.info.eps?.sectorPE)||null,pe=eps>0?x.now/eps:null;
+   const peers=all.filter(y=>y.sec===x.sec&&y.code!==x.code),is=(v,fn)=>v==null?null:fn(v);
+   const parts=[
+    [T('تکنیکال','Technical'),25,share([x.now>x.m20,x.m20>x.m50,x.near,x.base,x.broke])],
+    [T('پول حقیقی','Retail money'),20,share([x.money>0,is(x.power,v=>v>1),is(x.power,v=>v>1.5)])],
+    [T('رشد سود','Profit growth'),20,share([is(f.ng,v=>v>0),is(f.ng,v=>v>=25),is(f.rg,v=>v>0),f.margin??null])],
+    [T('حجم','Volume'),15,share([x.vol>=1,x.vol>=1.5,x.vol>=2])],
+    [T('صنعت','Industry'),10,peers.length>=2?peers.filter(y=>y.up).length/peers.length:null],
+    [T('ارزش‌گذاری','Valuation'),10,eps==null?null:share([pe!=null&&pe<15,pe!=null&&spe?pe<spe:null])]];
+   const have=parts.filter(q=>q[2]!=null),w=have.reduce((a,q)=>a+q[1],0);
+   const cat=[];if(x.near||x.broke)cat.push('h');if(f.ng>=25)cat.push('g');if(x.back)cat.push('r');
+   const why=[T('حجم ','Volume ')+x.vol.toFixed(1)+T(' برابر میانگین ماه','x monthly average'),T('ورود پول حقیقی ','Retail inflow ')+x.money.toFixed(1)+T(' میلیارد تومان',' billion toman'),
+    x.broke?T('بیش از ۲٪ بالای مقاومت ','More than 2% above resistance ')+fa(x.res):x.near?T('نزدیک مقاومت ','Near resistance ')+fa(x.res):T('برگشت پس از اصلاح','Turning after a correction')];
+   if(f.ng!=null)why.push(T('رشد سود دوره نسبت به پارسال ','Period profit growth vs last year ')+pc(f.ng));
+   x.out={name:x.name,score:Math.round(have.reduce((a,q)=>a+q[1]*q[2],0)/w*100),cover:w,cat,why,parts,price:x.now,res:x.res,stop:x.now*(1-cfg.stop/100),signal:x.broke&&x.base&&x.vol>=1.5&&x.money>0&&x.power>1};
+  }
+  const list=top.map(x=>x.out).filter(Boolean).sort((a,b)=>b.score-a.score);
+  save('hunt',{date,list,hz,rk});showHunt();
+  st.textContent=(huntStop?T('متوقف شد؛ نتیجه ناقص است. ','Stopped; results are partial. '):T('تمام شد. ','Done. '))+uni.length+T(' نماد پرمعامله بررسی شد',' most traded symbols scanned')+(fail?'، '+fail+T(' خطا',' errors'):'');
+ }catch(e){st.textContent=T('اسکن انجام نشد: ','Scan failed: ')+e.message}
+ b.disabled=false;
+}
+function showHunt(){
+ const o=read('hunt',null);if(!o)return;
+ const card=x=>'<details class="card"><summary>'+(x.signal?'🟢 ':'')+esc(x.name)+' — '+x.score+' / 100 ▾'+(x.score>=75&&x.cover>=70?' ⭐':'')+'</summary>'+x.why.map(w=>'<p>• '+esc(w)+'</p>').join('')+table([T('معیار','Criterion'),T('امتیاز','Score')],x.parts.map(q=>[esc(q[0]),q[2]==null?'—':Math.round(q[1]*q[2])+' / '+q[1]]))+T('قیمت','Price')+': '+fa(x.price)+' | '+T('حد ضرر','Stop-loss')+': '+fa(x.stop)+'<br>'+T('پوشش داده','Data coverage')+': '+x.cover+'%</details>';
+ const sec=(title,l)=>'<h2>'+title+'</h2>'+(l.length?l.slice(0,10).map(card).join(''):'<p>'+T('موردی نیست.','None.')+'</p>');
+ $('hr').innerHTML='<p>'+T('تاریخ داده: ','Data date: ')+jd(o.date)+'<br>'+T('⭐ بالای ۷۵ امتیاز (فهرست بررسی خرید) | 🟢 شکست معتبر','⭐ above 75 (review list) | 🟢 confirmed breakout')+'</p>'+
+  sec(T('۱۰ سهم برتر','Top 10'),o.list)+sec(T('شکارچی','Hunter'),o.list.filter(x=>x.cat.includes('h')))+sec(T('رشد بنیادی','Fundamental growth'),o.list.filter(x=>x.cat.includes('g')))+sec(T('بازگشتی','Reversal'),o.list.filter(x=>x.cat.includes('r')))+'<p>'+T('این چارچوب تحلیلی است و تضمین سود نیست.','This is an analysis framework, not a profit guarantee.')+'</p>';
+}
+huntUI();markets();portfolio();tab(1);showSuggest();ticker();setInterval(ticker,20000);
 </script>
 </body>
 </html>
