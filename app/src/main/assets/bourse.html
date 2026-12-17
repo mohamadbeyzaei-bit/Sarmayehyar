@@ -401,7 +401,7 @@ async function canslim(names,target='cs'){
  $(target).appendChild(note);
  return out;
 }
-function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
+function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com|moj3\.ir)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
 const en=t=>String(t).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/ي/g,'ی').replace(/ك/g,'ک');
 
 function period(title){
@@ -535,7 +535,7 @@ function valid(k,v){
  if(k==='pfh')return Object.entries(v).every(([d,o])=>/^\d{4}-\d\d$/.test(d)&&Number.isFinite(o.val)&&Number.isFinite(o.cost));
  if(/^fin_\d+$/.test(k))return Object.entries(v).every(([y,a])=>/^\d{4}$/.test(y)&&Array.isArray(a)&&a.every(isNum));
  if(/^ast_\d+$/.test(k))return Number.isFinite(v);
- if(k==='mk')return Array.isArray(v)&&v.every(x=>['car','home'].includes(x.k)&&typeof x.n==='string'&&typeof x.c==='string'&&Number.isFinite(x.v)&&Number.isFinite(x.count)&&Number.isFinite(x.d));
+ if(k==='mk')return Array.isArray(v)&&v.every(x=>['car','home'].includes(x.k)&&typeof x.n==='string'&&typeof x.c==='string'&&Number.isFinite(x.v)&&Number.isFinite(x.count)&&Number.isFinite(x.d)&&['u','md'].every(f=>x[f]===undefined||Number.isFinite(x[f])));
  return false;
 }
 function restore(){try{if($('bk').value.length>1e6)throw 0;const all=Object.entries(JSON.parse($('bk').value)).filter(([k])=>/^(pf|pfh|mk|fin_\d+|ast_\d+)$/.test(k));if(!all.length||!all.every(([k,v])=>valid(k,JSON.parse(v))))throw 0;all.forEach(([k,v])=>localStorage.setItem(k,v));portfolio();markets();alert('بازیابی شد')}catch(e){alert('متن پشتیبان معتبر نیست')}}
@@ -601,14 +601,14 @@ async function web(url){
  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const r=await fetch(url,{signal:c.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)throw new Error(r.status);return await r.json()}
  catch(e){return JSON.parse(await getRaw(url))}
 }
-let ticking=false;const prev={};
+let ticking=false,usdToman=0;const prev={};
 async function ticker(){
  if(ticking||document.hidden)return;ticking=true;
  const num_=v=>Number(String(v).replace(/,/g,''));
  const live=async key=>{const c=(await web('https://call1.tgju.org/ajax.json?t='+Date.now())).current[key];return [num_(c.p),(c.dt==='low'?-1:1)*Math.abs(num_(c.dp))]};
  const old=async key=>{const [a,b]=await quote(key);return [a,(a/b-1)*100]};
  const items=[
-  [T('دلار','USD'),async()=>{let r;try{r=await live('price_dollar_rl')}catch(e){r=await old('price_dollar_rl')}return [r[0]/10,r[1]]}],
+  [T('دلار','USD'),async()=>{let r;try{r=await live('price_dollar_rl')}catch(e){r=await old('price_dollar_rl')}usdToman=r[0]/10;return [usdToman,r[1]]}],
   [T('انس جهانی','Gold oz'),async()=>{const v=Number((await web('https://api.gold-api.com/price/XAU')).price);if(!v)throw new Error('empty');const last=prev.xau||v;prev.xau=v;return [v,(v/last-1)*100]}],
   [T('شاخص کل','TEDPIX'),async()=>{const v=(await cached('Index/GetIndexB2History/32097828799138957')).indexB2.slice().sort((a,b)=>b.dEven-a.dEven);return [v[0].xNivInuClMresIbs,(v[0].xNivInuClMresIbs/v[1].xNivInuClMresIbs-1)*100]}]];
  const out=await Promise.all(items.map(async([title,fn],i)=>{
@@ -772,17 +772,31 @@ const day=t=>{const x=new Date(t);return x.getFullYear()*10000+(x.getMonth()+1)*
 function markets(){
  const opts=CITIES.map(c=>'<option value="'+c[0]+'">'+c[0]+'</option>').join('');
  $('p3').innerHTML='<h2>'+T('بازده بازارها','Market returns')+'</h2><div class="card"><button onclick="returns()">'+T('به‌روزرسانی بازده','Update returns')+'</button><div id="ret"></div></div>'+
- ['car','home'].map(k=>'<h2>'+(k==='car'?T('قیمت میانگین خودرو','Average car price'):T('قیمت ملک بر اساس شهر','Property price by city'))+'</h2><div class="card"><select id="'+k+'c">'+opts+'</select><input id="'+k+'n" placeholder="'+(k==='car'?T('مدل و سال، مثلاً پژو ۲۰۷ مدل ۱۴۰۳','Model and year'):T('محله یا منطقه','District'))+'"><button onclick="openAds(\''+k+'\')">'+T('دیدن آگهی‌ها در دیوار','Open listings on Divar')+'</button><textarea id="'+k+'v" rows="3" style="width:100%" placeholder="'+(k==='car'?T('قیمت چند آگهی (تومان)، هر کدام در یک خط','Several ad prices (toman), one per line'):T('قیمت هر متر چند آگهی (تومان)، هر کدام در یک خط','Several prices per square metre (toman), one per line'))+'"></textarea><button onclick="addPrice(\''+k+'\')">'+T('محاسبه و ثبت میانگین','Calculate and save average')+'</button><div id="'+k+'l"></div></div>').join('');
+ ['car','home'].map(k=>'<h2>'+(k==='car'?T('قیمت میانگین خودرو','Average car price'):T('قیمت ملک بر اساس شهر','Property price by city'))+'</h2><div class="card"><select id="'+k+'c">'+opts+'</select>'+(k==='home'?'<select id="ptype"><option value="آپارتمان">'+T('آپارتمان','Apartment')+'</option><option value="زمین">'+T('زمین','Land')+'</option><option value="ویلا">'+T('ویلا','Villa')+'</option></select>':'')+'<input id="'+k+'n" placeholder="'+(k==='car'?T('مدل و سال، مثلاً پژو ۲۰۷ مدل ۱۴۰۳','Model and year'):T('محله یا منطقه','District'))+'"><button onclick="openAds(\''+k+'\')">'+T('دیدن آگهی‌ها در دیوار','Open listings on Divar')+'</button><textarea id="'+k+'v" rows="3" style="width:100%" placeholder="'+(k==='car'?T('قیمت چند آگهی (تومان)، هر کدام در یک خط','Several ad prices (toman), one per line'):T('هر آگهی در یک خط، مثلاً: ۵ میلیارد و ۲۰۰ میلیون، ۱۲۰ متر (یا فقط قیمت هر متر)','One ad per line: total price, area in متر (or just price per metre)'))+'"></textarea><button onclick="addPrice(\''+k+'\')">'+T('محاسبه و ثبت میانگین','Calculate and save average')+'</button><div id="'+k+'l"></div></div>').join('');
+ $('homel').insertAdjacentHTML('beforebegin','<button onclick="moj()">'+T('دریافت قیمت خانه از moj3.ir','Get house prices from moj3.ir')+'</button><div id="moj"></div>');
  list();
 }
 function openAds(k){
  const city=CITIES.find(c=>c[0]===$(k+'c').value)[1],q=encodeURIComponent($(k+'n').value);
- location.href='https://divar.ir/s/'+city+'/'+(k==='car'?'car':'buy-apartment')+(q?'?q='+q:'');
+ location.href='https://divar.ir/s/'+city+'/'+(k==='car'?'car':{'آپارتمان':'buy-apartment','زمین':'plot-old','ویلا':'buy-villa'}[$('ptype').value])+(q?'?q='+q:'');
+}
+// «۵ میلیارد و ۲۰۰ میلیون، ۱۲۰ متر» → قیمت هر متر
+function parseAd(line){
+ let t=en(line).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,٬]/g,'').replace(/٫/g,'.');
+ let area=null;
+ t=t.replace(/(\d+(?:\.\d+)?)\s*متر(ی)?/,(m,n)=>{area=Number(n);return ' '});
+ let total=0;
+ t=t.replace(/(\d+(?:\.\d+)?)\s*(میلیارد|میلیون)/g,(m,n,u)=>{total+=n*(u==='میلیارد'?1e9:1e6);return ' '});
+ if(!total)total=Number((t.match(/\d+(?:\.\d+)?/)||[0])[0]);
+ return area?total/area:total;
 }
 function addPrice(k){
- const v=$(k+'v').value.split('\n').map(num).filter(x=>x>0).sort((a,b)=>a-b),n=$(k+'n').value.trim();
+ const lines=$(k+'v').value.split('\n'),v=lines.map(k==='home'?parseAd:x=>parseAd(x)).filter(x=>x>0).sort((a,b)=>a-b);
+ let n=$(k+'n').value.trim();
  if(!n||!v.length){alert(T('نام و دست‌کم یک قیمت را وارد کنید','Enter a name and at least one price'));return}
- save('mk',[...read('mk',[]),{k,c:$(k+'c').value,n,v:avg(v),count:v.length,d:Date.now()}]);$(k+'v').value='';list();
+ if(k==='home')n=$('ptype').value+' - '+n;
+ const mid=(v[Math.floor((v.length-1)/2)]+v[Math.ceil((v.length-1)/2)])/2;
+ save('mk',[...read('mk',[]),{k,c:$(k+'c').value,n,v:avg(v),md:mid,count:v.length,d:Date.now(),u:usdToman||0}]);$(k+'v').value='';list();
 }
 function removePrice(i){const a=read('mk',[]);a.splice(i,1);save('mk',a);list()}
 function list(){
@@ -790,10 +804,33 @@ function list(){
  ['car','home'].forEach(k=>{
   const rows=a.map((x,i)=>({...x,i})).filter(x=>x.k===k).map(x=>{
    const first=a.find(y=>y.k===k&&y.c===x.c&&y.n===x.n);
-   return [esc(x.n)+'<br>'+esc(x.c),fa(x.v)+'<br>('+x.count+')',jd(day(x.d)),first.d<x.d?((x.v/first.v-1)*100).toFixed(1)+'%':'—','<a onclick="removePrice('+x.i+')">'+T('حذف','Delete')+'</a>'];
+   const u=Number(x.u)||usdToman,usd=v=>u?'<br>$'+fa(v/u):'';
+   return [esc(x.n)+'<br>'+esc(x.c),fa(x.v)+usd(x.v)+'<br>('+x.count+')',x.md?fa(x.md)+usd(x.md):'—',jd(day(x.d)),first.d<x.d?((x.v/first.v-1)*100).toFixed(1)+'%':'—','<a onclick="removePrice('+x.i+')">'+T('حذف','Delete')+'</a>'];
   });
-  $(k+'l').innerHTML=rows.length?table([T('مورد','Item'),T('میانگین (تومان)','Average (toman)'),T('تاریخ','Date'),T('تغییر از اولین ثبت','Change since first'),''],rows):'';
+  $(k+'l').innerHTML=rows.length?table([T('مورد','Item'),T('میانگین (تومان / دلار)','Average (toman / USD)'),T('میانه','Median'),T('تاریخ','Date'),T('تغییر از اولین ثبت','Change since first'),''],rows):'';
  });
+}
+// قیمت به تومان از متن یک خانه‌ی جدول، با توجه به واحد در عنوان ستون
+function toman(text,head){
+ const t=en(text).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[,٬]/g,'').trim(),unit=en(head+' '+text);
+ let v=/میلیارد|میلیون/.test(t)?parseAd(t):/^\d+(\.\d+)?(\s*(تومان|ریال))?$/.test(t)?parseFloat(t):0;
+ if(!/میلیارد|میلیون/.test(t))v*=/میلیارد/.test(unit)?1e9:/میلیون/.test(unit)?1e6:1;
+ if(/ریال/.test(unit))v/=10;
+ return v>=1e6?v:0;
+}
+async function moj(){
+ const box=$('moj'),link='<p><a href="https://moj3.ir/price/house/">'+T('باز کردن سایت','Open the site')+'</a></p>';
+ box.textContent=T('در حال دریافت...','Loading...');
+ try{
+  const doc=new DOMParser().parseFromString(await getRaw('https://moj3.ir/price/house/'),'text/html');
+  const html=[...doc.querySelectorAll('table')].slice(0,10).map(tb=>{
+   const rows=[...tb.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()));
+   if(rows.length<2)return '';
+   const head=rows[0];
+   return '<div style="overflow-x:auto">'+table(head.map(esc),rows.slice(1,100).map(r=>r.map((c,i)=>{const v=toman(c,head[i]||'');return esc(c)+(v?'<br>'+fa(v)+' '+T('تومان','toman')+(usdToman?'<br>$'+fa(v/usdToman):''):'')})))+'</div>';
+  }).join('');
+  box.innerHTML=(html||'<p>'+T('جدولی در صفحه پیدا نشد.','No table found on the page.')+'</p>')+'<p>'+T('منبع: moj3.ir. واحدها را با سایت تطبیق دهید.','Source: moj3.ir. Check the units against the site.')+'</p>'+link;
+ }catch(e){box.innerHTML=T('دریافت نشد: ','Failed: ')+esc(e.message)+link}
 }
 async function returns(){
  const box=$('ret');box.textContent=T('در حال دریافت...','Loading...');
