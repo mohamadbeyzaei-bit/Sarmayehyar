@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;padding:16px;background:#000;color:#f1f5f9;font-family:Tahoma,sans-serif;line-height:1.9}
+select,input,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border:0;border-radius:9px;font-size:16px;background:#27272a;color:#fff}
+#go{background:#22c55e;color:#052e16}
+canvas{width:100%}
+a{color:#4ade80}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #3f3f46;padding:4px;text-align:center}
+.card{background:#18181b;border-radius:9px;padding:10px;margin:8px 0}
+#fin input{width:24%;padding:8px 3px;font-size:13px}
+body{font-weight:700;background:#000 linear-gradient(180deg,#0b1f1a,#000 320px) no-repeat}
+h2{color:#5eead4;border-right:4px solid #22c55e;padding:0 10px;margin-top:22px}
+html[dir=ltr] h2{border-right:0;border-left:4px solid #22c55e}
+.card{background:#111318;border:1px solid #1f3b35;border-radius:14px}
+input,select,textarea{background:#1f222a;color:#fff;border:1px solid #334155;font-weight:700;font-family:inherit}
+button{background:linear-gradient(135deg,#0f766e,#1d4ed8);border-radius:12px;font-weight:700;font-family:inherit}
+#go{background:linear-gradient(135deg,#22c55e,#14b8a6)}
+th{background:#12352f;color:#99f6e4}td,th{border-color:#263241}
+.opts{display:flex;gap:14px;margin:8px 0}.opts input{width:auto}
+canvas{background:#0a0c10;border-radius:12px}
+</style>
+</head>
+<body>
+<div id="bar" style="position:sticky;top:0;display:flex;gap:4px;background:#0a0c10;padding:6px 0;font-size:12px;text-align:center;z-index:5"></div>
+<button id="lang" onclick="setLang()">English</button>
+<div style="display:flex;gap:8px"><button id="t1" onclick="tab(1)">بورس</button><button id="t2" onclick="tab(2)">سرمایه من</button><button id="t3" onclick="tab(3)">بازارها</button></div>
+<div id="p1">
+<div id="hunt"></div>
+<h2 id="sgh">پیشنهادها</h2>
+<div class="card"><button id="sgb" onclick="suggest()">ساخت پیشنهادها (فهرست من + آپرها)</button><div id="sg"></div><div id="sgcs" hidden></div></div>
+<h2>آپر</h2><p>سهم‌هایی که تا ۵٪ زیر یکی از قله‌هایشان هستند.</p>
+<select id="rng"><option value="250">قله‌های ۱ سال اخیر</option><option value="500" selected>قله‌های ۲ سال اخیر</option><option value="0">قله‌های کل سابقه (کندتر)</option></select>
+<button id="up" onclick="upper(true)">اسکن کل بازار</button><button onclick="upper(false)">اسکن فهرست من</button><button onclick="stopUp=true">توقف</button><div id="upst"></div><div id="upres"></div><button onclick="upperCanslim()">نمایش CAN SLIM سهم‌های آپر</button><div id="upcs"></div>
+<h2>رادار سقف</h2>
+<input id="box" value="فولاد،فملی،شپنا،شتران،خودرو،خساپا،وبملت،وتجارت،شستا،فارس">
+<button id="scan" onclick="scan()">بررسی مقاومت این نمادها</button>
+<div id="res"></div>
+<button onclick="canslim()">انتخاب خودکار CAN SLIM از فهرست بالا</button>
+<div id="cs"></div>
+<button onclick="compare()" id="cmpb">مقایسه سودآوری و بنیاد فهرست من</button><div id="cmpr"></div>
+<h2>تحلیل نماد</h2>
+<input id="q" placeholder="نام نماد، مثلاً فولاد">
+<button id="go" onclick="search()">جستجو</button>
+<div id="list"></div>
+<div id="out"></div>
+<div id="ich" class="card"></div><div id="msg" class="card"></div><div id="mon" class="card"></div><div id="codal"></div>
+<div id="fa" class="card"></div>
+<div id="fin"></div>
+<div id="usd"></div>
+<canvas id="u" width="600" height="300"></canvas>
+<p>نمودار دوم: قیمت تعدیل‌شده به دلار (کل سابقه)</p>
+<div class="opts"><label><input type="checkbox" id="oi" onchange="draw()"> ایچیموکو</label><label><input type="checkbox" id="ob" onchange="draw()"> بولینگر</label><label><input type="checkbox" id="ov" onchange="draw()"> حجم</label></div>
+<canvas id="c" width="600" height="300"></canvas>
+<p>🟢 قیمت، 🟡 میانگین ۲۰ روزه، 🔴 میانگین ۵۰ روزه</p>
+</div>
+<div id="p3" hidden></div>
+<div id="p2" hidden>
+<h2>سرمایه من</h2>
+<div class="card"><select id="pt"><option value="سهام">سهام</option><option value="صندوق">صندوق</option><option value="طلا">طلا</option><option value="ارز">ارز</option><option value="وجه نقد">وجه نقد</option></select>
+<input id="pn" placeholder="نام یا نماد"><input id="pq" inputmode="decimal" placeholder="تعداد (برای نقد: مبلغ)"><input id="pb" inputmode="decimal" placeholder="قیمت خرید واحد (ریال)"><input id="pc" inputmode="decimal" placeholder="قیمت فعلی واحد (ریال)">
+<button onclick="addAsset()">ثبت دارایی</button><button onclick="refresh()">به‌روزرسانی قیمت سهام و صندوق</button>
+<div id="pf"></div><canvas id="pg" width="600" height="220"></canvas></div>
+<div class="card"><textarea id="bk" rows="3" style="width:100%" placeholder="متن پشتیبان"></textarea><button onclick="backup()">ساخت متن پشتیبان (کپی و نگه دارید)</button><button onclick="restore()">بازیابی از متن</button></div>
+</div>
+<script>
+const $=id=>document.getElementById(id), wait={};
+let n=0;
+function get(path){return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
+function done(id,body){if(!wait[id])return;try{wait[id].ok(wait[id].raw?body:JSON.parse(body))}catch(e){wait[id].no(e)}delete wait[id]}
+const fail=()=>$('out').textContent='دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.';
+const EN=(()=>{try{return localStorage.getItem('lang')==='en'}catch(e){return false}})();
+const fa=x=>Math.round(x).toLocaleString(EN?'en-US':'fa-IR');
+const norm=t=>t.trim().replace(/ی/g,'ي').replace(/ک/g,'ك');
+const cache=new Map();
+function cached(path){
+ const h=cache.get(path);if(h&&Date.now()-h.t<300000)return h.p;
+ const p=get(path);cache.set(path,{t:Date.now(),p});p.catch(()=>cache.delete(path));return p;
+}
+const find=name=>cached('Instrument/GetInstrumentSearch/'+encodeURIComponent(name));
+async function pool(items,fn,stop=()=>false){let i=0;await Promise.all(Array.from({length:6},async()=>{while(i<items.length&&!stop())await fn(items[i++])}))}
+const jd=n=>{const q=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100)),g=t=>q.find(v=>v.type===t).value;return g('year')+'/'+g('month')+'/'+g('day')};
+async function history(code,count=0){
+ const r=await cached('ClosingPrice/GetClosingPriceDailyList/'+code+'/'+count);
+ return r.closingPriceDaily.filter(d=>d.qTotTran5J>0).sort((a,b)=>a.dEven-b.dEven);
+}
+
+async function search(){
+ const q=norm($('q').value);
+ if(!q)return;
+ $('out').textContent='در حال جستجو...';$('list').textContent='';
+ try{
+  const r=await find(q);
+  $('out').textContent=r.instrumentSearch.length?'':'نمادی پیدا نشد.';
+  r.instrumentSearch.slice(0,8).forEach(s=>{
+   const b=document.createElement('button');
+   b.textContent=s.lVal18AFC+' - '+s.lVal30;
+   b.onclick=()=>analyze(s.insCode,s.lVal18AFC);
+   $('list').appendChild(b);
+  });
+ }catch(e){fail()}
+}
+
+async function scan(){
+ $('scan').disabled=true;$('res').textContent='در حال بررسی...';
+ const out=[],bad=[];
+ await pool($('box').value.split(/[،,]/).map(norm).filter(Boolean),async name=>{
+  try{
+   const x=(await find(name)).instrumentSearch.find(x=>norm(x.lVal18AFC)===name);
+   const d=x?adj(await history(x.insCode)).reverse():[];
+   if(d.length<61){bad.push(name);return}
+   const now=d[0].pDrCotVal,hi=k=>Math.max(...d.slice(1,k+1).map(v=>v.priceMax));
+   const levels=[5,10,20,30,50,60,250].map(k=>({k,h:hi(k),g:(now/hi(k)-1)*100}));
+   const vol=d[0].qTotTran5J/avg(d.slice(1,21).map(v=>v.qTotTran5J));
+   let money=null;
+   try{const t=(await get('ClientType/GetClientType/'+x.insCode+'/1/0')).clientType;money=(t.buy_I_Volume-t.sell_I_Volume)*d[0].pClosing/1e10}catch(e){}
+   const sup=Math.min(...d.slice(0,20).map(v=>v.priceMin));
+   const score=levels.filter(l=>l.g>0).length+levels.filter(l=>l.g>=2).length+(vol>=1.5?3:0)+(money>0?3:0);
+   out.push({name,score,levels,vol,money,sup,res:hi(20),date:d[0].dEven});
+  }catch(e){bad.push(name)}
+ });
+ $('res').innerHTML=out.sort((a,b)=>b.score-a.score).map((r,i)=>'<div class="card"><b>'+(i+1)+'. '+esc(r.name)+'</b> (امتیاز '+r.score+'، '+jd(r.date)+')'+table(['سقف','مقاومت','فاصله'],r.levels.map(l=>[l.k==250?'یک‌ساله':l.k+' روزه',fa(l.h),(l.g>=2?'✅ ':l.g>0?'🟡 ':'⚪ ')+l.g.toFixed(1)+'٪']))+'حجم: '+r.vol.toFixed(1)+' برابر<br>ورود پول حقیقی: '+(r.money==null?'نامشخص':r.money.toFixed(1)+' میلیارد تومان')+'<br>حمایت: '+fa(r.sup)+' | مقاومت: '+fa(r.res)+'<br>حد ضرر پیشنهادی (۳٪ زیر حمایت): '+fa(r.sup*.97)+'</div>').join('')+(bad.length?'<p>بررسی نشد: '+esc(bad.join('، '))+'</p>':'');
+ $('scan').disabled=false;
+}
+
+const sma=(a,p)=>a.map((_,i)=>i<p-1?null:a.slice(i-p+1,i+1).reduce((x,y)=>x+y)/p);
+function rsi(a,p=14){
+ let g=0,l=0;
+ for(let i=1;i<a.length;i++){
+  const d=a[i]-a[i-1],k=i<=p?i:p;
+  g+=(Math.max(d,0)-g)/k;l+=(Math.max(-d,0)-l)/k;
+ }
+ return g+l?100*g/(g+l):50;
+}
+
+async function analyze(code,name){
+ finance(code,name);
+ fundamental(code,name);
+ $('list').textContent='';$('codal').textContent='';$('usd').textContent='';$('u').getContext('2d').clearRect(0,0,600,300);$('out').textContent='در حال دریافت...';
+ codal(name);
+ let last,profit=0,all=[];
+ try{
+  const days=await history(code);
+  all=days;
+  const ad=adj(days);extras(code,name,ad);
+  if(days.length<50){$('out').textContent='سابقه‌ی معاملات کمتر از ۵۰ روز است.';return}
+  const p=ad.map(d=>d.pClosing),s20=sma(p,20),s50=sma(p,50);
+  last=p[p.length-1];
+  const m20=s20[s20.length-1],m50=s50[s50.length-1],R=rsi(p),month=ad.slice(-20);
+  const trend=last>m20&&m20>m50?'صعودی':last<m20&&m20<m50?'نزولی':'خنثی / نامشخص';
+  const state=R>70?'اشباع خرید':R<30?'اشباع فروش':'عادی';
+  $('out').innerText=name+' (آخرین روز: '+jd(days[days.length-1].dEven)+')\n'+
+   'قیمت پایانی: '+fa(last)+' ریال\n'+
+   'روند: '+trend+'\n'+
+   'RSI: '+fa(R)+' ('+state+')\n'+
+   'حمایت ۲۰ روزه: '+fa(Math.min(...month.map(d=>d.priceMin)))+'\n'+
+   'مقاومت ۲۰ روزه: '+fa(Math.max(...month.map(d=>d.priceMax)))+'\n'+
+   'نمودار و حمایت/مقاومت با قیمت تعدیل‌شده است. این تحلیل توصیه‌ی خرید یا فروش نیست.';
+  chartDays=ad;draw();
+ }catch(e){fail();return}
+ try{
+  const i=(await get('Instrument/GetInstrumentInfo/'+code)).instrumentInfo;
+  const eps=Number(i.eps.estimatedEPS);
+  profit=eps&&i.zTitad?eps*i.zTitad:0;
+  $('out').innerText+='\n\nبنیادی\nEPS: '+(eps||'نامشخص')+
+   '\nP/E: '+(eps>0?(last/eps).toFixed(1):'نامشخص')+
+   '\nP/E گروه: '+(i.eps.sectorPE||'نامشخص')+
+   '\nسود ۱۲ ماهه (تقریبی): '+(eps&&i.zTitad?fa(eps*i.zTitad/1e10)+' میلیارد تومان':'نامشخص');
+ }catch(e){$('out').innerText+='\nداده‌ی بنیادی دریافت نشد.'}
+ try{
+  const t=(await get('ClientType/GetClientType/'+code+'/1/0')).clientType;
+  const power=(t.buy_I_Volume/t.buy_CountI)/(t.sell_I_Volume/t.sell_CountI);
+  $('out').innerText+='\n\nخرید حقیقی: '+fa(t.buy_I_Volume)+
+   '\nفروش حقیقی: '+fa(t.sell_I_Volume)+
+   '\nخرید حقوقی: '+fa(t.buy_N_Volume)+
+   '\nفروش حقوقی: '+fa(t.sell_N_Volume)+
+   '\nقدرت خریدار به فروشنده: '+(isFinite(power)?power.toFixed(2):'نامشخص');
+ }catch(e){$('out').innerText+='\nداده‌ی خرید و فروش دریافت نشد.'}
+ await dollar(all,profit);
+}
+
+function codal(name){
+ const symbol=name.replace(/ي/g,'ی').replace(/ك/g,'ک');
+ [['📄 صورت سود و زیان سالانه',12],['📄 گزارش ۳ ماهه',3],['📄 گزارش ۶ ماهه',6],['📄 گزارش ۹ ماهه',9]].forEach(([title,len])=>{
+  const a=document.createElement('a');
+  a.textContent=title;a.style.display='block';
+  a.href='https://www.codal.ir/ReportList.aspx?search&Symbol='+encodeURIComponent(symbol)+'&LetterType=6&Length='+len;
+  $('codal').appendChild(a);
+ });
+}
+
+let rates;
+async function loadRates(){
+ if(rates)return rates;
+ const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/price_dollar_rl');
+ const list=r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))}))
+  .filter(x=>x.d&&x.v>0).sort((a,b)=>a.d-b.d);
+ if(!list.length)throw new Error('empty');
+ return rates=list;
+}
+
+async function dollar(days,profit){
+ $('usd').textContent='در حال دریافت قیمت دلار...';
+ try{
+  const list=await loadRates();
+  const adj=days.map(d=>d.pClosing);
+  let factor=1;
+  for(let i=days.length-1;i>0;i--){
+   adj[i]=days[i].pClosing*factor;
+   factor*=days[i].priceYesterday/days[i-1].pClosing||1;
+  }
+  adj[0]=days[0].pClosing*factor;
+  const rows=[];let j=-1;
+  days.forEach((d,i)=>{
+   while(j+1<list.length&&list[j+1].d<=d.dEven)j++;
+   if(j>=0)rows.push({d:d.dEven,p:adj[i],r:list[j].v,u:adj[i]/list[j].v});
+  });
+  const end=rows[rows.length-1],now=end.r;
+  const us=x=>x.toLocaleString('en-US',{maximumFractionDigits:4})+' $';
+  const month=days.slice(-20);
+  const pct=(a,b)=>((a/b-1)*100).toFixed(0)+'٪';
+  let t='\nبه دلار (هر دلار '+fa(now/10)+' تومان)\n'+
+   'قیمت: '+us(days[days.length-1].pClosing/now)+'\n'+
+   'حمایت: '+us(Math.min(...month.map(d=>d.priceMin))/now)+'\n'+
+   'مقاومت: '+us(Math.max(...month.map(d=>d.priceMax))/now)+'\n'+
+   (profit?'سود ۱۲ ماهه: '+fa(profit/now/1e6)+' میلیون دلار\n':'')+
+   '\nبازده (ریالی | دلار | دلاری)\n';
+  [['۱ ماه',1],['۳ ماه',3],['۱ سال',12],['۳ سال',36],['۵ سال',60],['کل',0]].forEach(([title,m])=>{
+   let start=rows[0];
+   if(m){
+    const x=new Date(Math.floor(end.d/10000),Math.floor(end.d/100)%100-1-m,end.d%100);
+    const key=x.getFullYear()*10000+(x.getMonth()+1)*100+x.getDate();
+    if(rows[0].d>key)return;
+    start=rows.filter(q=>q.d<=key).pop();
+   }
+   t+=title+': '+pct(end.p,start.p)+' | '+pct(end.r,start.r)+' | '+pct(end.u,start.u)+'\n';
+  });
+  $('usd').innerText=t+'شروع داده: '+jd(rows[0].d);
+  const x=$('u').getContext('2d'),vals=rows.map(q=>q.u);
+  const lo=Math.min(...vals),hi=Math.max(...vals);
+  x.strokeStyle='#4ade80';x.lineWidth=2;x.beginPath();
+  vals.forEach((v,i)=>x.lineTo(i*600/(vals.length-1||1),290-(v-lo)/(hi-lo||1)*280));
+  x.stroke();
+ }catch(e){$('usd').textContent='داده‌ی دلار دریافت نشد.'}
+}
+
+let chartDays=null;
+function draw(){
+ const d=chartDays,x=$('c').getContext('2d');x.clearRect(0,0,600,300);if(!d)return;
+ const L=d.length,p=d.map(v=>v.pClosing),from=Math.max(0,L-120),n=L-from,ichi=$('oi').checked,boll=$('ob').checked,vol=$('ov').checked;
+ const mid=(k,i)=>{if(i<k-1)return null;const w=d.slice(i-k+1,i+1);return (Math.max(...w.map(v=>v.priceMax))+Math.min(...w.map(v=>v.priceMin)))/2};
+ const cut=a=>a.slice(from),s20=sma(p,20);
+ let lines=[[cut(p),'#4ade80',3],[cut(s20),'#facc15',2],[cut(sma(p,50)),'#f87171',2]],A=[],B=[];
+ if(boll){
+  const dev=s20.map((m,i)=>m==null?null:Math.sqrt(avg(p.slice(i-19,i+1).map(v=>(v-m)**2))));
+  [2,-2].forEach(k=>lines.push([cut(s20.map((m,i)=>m==null?null:m+k*dev[i])),'#a78bfa',2]));
+ }
+ if(ichi){
+  const t=p.map((_,i)=>mid(9,i)),k=p.map((_,i)=>mid(26,i));
+  for(let i=from;i<L;i++){const j=i-26;A.push(j>=0&&t[j]!=null&&k[j]!=null?(t[j]+k[j])/2:null);B.push(j>=0?mid(52,j):null)}
+  lines.push([cut(t),'#38bdf8',2],[cut(k),'#fb923c',2],[A,'#22c55e',1],[B,'#ef4444',1]);
+ }
+ const all=lines.flatMap(l=>l[0]).filter(v=>v!=null),lo=Math.min(...all),hi=Math.max(...all),H=vol?220:280;
+ const X=i=>i*600/(n-1||1),Y=v=>10+H-(v-lo)/(hi-lo||1)*H;
+ for(let i=1;i<A.length;i++)if(A[i-1]!=null&&B[i-1]!=null){
+  x.fillStyle=A[i]>=B[i]?'rgba(34,197,94,.18)':'rgba(239,68,68,.18)';x.beginPath();
+  x.moveTo(X(i-1),Y(A[i-1]));x.lineTo(X(i),Y(A[i]));x.lineTo(X(i),Y(B[i]));x.lineTo(X(i-1),Y(B[i-1]));x.fill();
+ }
+ if(vol){
+  const v=d.slice(from),top=Math.max(...v.map(q=>q.qTotTran5J),1);
+  v.forEach((q,i)=>{x.fillStyle=i&&q.pClosing<v[i-1].pClosing?'#b91c1c':'#15803d';const h=q.qTotTran5J/top*60;x.fillRect(i*600/n,300-h,600/n-1,h)});
+ }
+ lines.forEach(([a,color,w])=>{
+  x.strokeStyle=color;x.lineWidth=w;x.beginPath();let on=false;
+  a.forEach((v,i)=>{if(v==null)return;on?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));on=true});x.stroke();
+ });
+}
+const load=c=>{try{return JSON.parse(localStorage.getItem('fin_'+c))||{}}catch(e){return{}}};
+const num=t=>{t=t.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[,٬\s]/g,'');return t===''||isNaN(t)?null:Number(t)};
+function quarters(data){
+ const q={};
+ for(const y in data)data[y].forEach((v,i)=>{
+  const before=i?data[y][i-1]:0;
+  if(v!=null&&before!=null)q[y+'-'+(i+1)]=v-before;
+ });
+ return q;
+}
+const growth=(a,b)=>a==null||b==null||!b?null:(a-b)/Math.abs(b)*100;
+const pc=g=>g==null?'—':g.toFixed(0)+'٪';
+
+async function finance(code,name){
+ const box=$('fin');
+ box.innerHTML='<div class="card"><b>سود '+name+'</b><p>خودکار از کدال خوانده می‌شود. در صورت نیاز، سود خالص تجمعی را دستی وارد کنید (میلیون ریال؛ زیان با علامت منفی).</p><input id="fy" inputmode="numeric" placeholder="سال مالی، مثلاً ۱۴۰۴"><br>'+[3,6,9,12].map(m=>'<input id="m'+m+'" placeholder="'+m+' ماهه">').join(' ')+'<button id="auto">دریافت خودکار از کدال</button><div id="st"></div><div id="yr"></div><button id="save">ذخیره سال</button><div id="tbl"></div><canvas id="g" width="600" height="260"></canvas><div id="cmp"></div><div id="as"></div><p>منبع: کدال (سود و دارایی)، TSETMC (قیمت و تعداد سهام)</p></div>';
+ let shares=0;
+ $('fy').onchange=()=>{const v=load(code)[num($('fy').value)]||[];[3,6,9,12].forEach((m,i)=>$('m'+m).value=v[i]??'')};
+ $('auto').onclick=()=>fromCodal(code,name,()=>shares);
+ $('save').onclick=()=>{
+  const y=num($('fy').value);
+  if(!y){alert('سال مالی را وارد کنید');return}
+  const d=load(code);d[y]=[3,6,9,12].map(m=>num($('m'+m).value));
+  try{localStorage.setItem('fin_'+code,JSON.stringify(d))}catch(e){alert('ذخیره نشد؛ حافظه‌ی WebView فعال نیست.');return}
+  show(code,shares);
+ };
+ show(code,0);
+ const st=$('st');
+ try{shares=(await get('Instrument/GetInstrumentInfo/'+code)).instrumentInfo.zTitad}catch(e){}
+ if($('st')!==st)return;
+ show(code,shares);
+ await fromCodal(code,name,()=>shares);
+}
+
+function show(code,shares){
+ const Q=quarters(load(code)),ys=[...new Set(Object.keys(Q).map(k=>k.split('-')[0]))].sort();
+ $('cmp').innerHTML=ys.length?'<b>مقایسه فصل‌ها (م.ریال)</b>'+table(['سال','ف۱','ف۲','ف۳','ف۴'],ys.map(y=>[y,...[1,2,3,4].map(i=>{const v=Q[y+'-'+i];return v==null?'—':(v<0?'🔴 ':'🟢 ')+fa(v)})])):'';
+ const A=Number(localStorage.getItem('ast_'+code)),d=load(code),ly=Object.keys(d).filter(y=>d[y][3]!=null).sort().pop();
+ $('as').innerHTML='<p>سرمایه (اسمی ۱۰۰۰ ریال): '+(shares?fa(shares/1000)+' م.ریال':'—')+'<br>جمع دارایی‌ها: '+(A?fa(A)+' م.ریال':'—')+'<br>دارایی به سود سالانه: '+(A&&ly&&d[ly][3]>0?(A/d[ly][3]).toFixed(1):'—')+'</p>';
+ annual(code,shares);
+ const q=quarters(load(code)),keys=Object.keys(q).sort();
+ if(!keys.length){$('tbl').textContent='سود فصلی ثبت نشده است.';$('g').getContext('2d').clearRect(0,0,600,260);return}
+ let h='<b>سود فصلی</b><table><tr><th>فصل</th><th>سود (م.ریال)</th><th>EPS فصل</th><th>سال قبل</th><th>رشد</th><th>نسبت به پارسال</th></tr>';
+ keys.forEach(k=>{
+  const [y,n]=k.split('-'),old=q[(y-1)+'-'+n];
+  h+='<tr><td>'+y+' ف'+n+'</td><td>'+fa(q[k])+'</td><td>'+(shares?fa(q[k]*1e6/shares):'—')+'</td><td>'+(old==null?'—':fa(old))+'</td><td>'+pc(growth(q[k],old))+'</td><td>'+(old>0?(q[k]/old).toFixed(2):'—')+'</td></tr>';
+ });
+ $('tbl').innerHTML=h+'</table><p>EPS با تعداد سهام فعلی حساب شده است. نمودار: سود هر فصل (سبز سود، قرمز زیان).</p>';
+ const x=$('g').getContext('2d'),v=keys.slice(-12).map(k=>q[k]);
+ const hi=Math.max(0,...v),lo=Math.min(0,...v),Y=a=>230-(a-lo)/(hi-lo||1)*220,w=600/v.length;
+ x.clearRect(0,0,600,260);x.font='14px Tahoma';x.textAlign='center';
+ v.forEach((a,i)=>{
+  x.fillStyle=a<0?'#f87171':'#4ade80';
+  x.fillRect(i*w+5,Math.min(Y(a),Y(0)),w-10,Math.abs(Y(a)-Y(0)));
+  x.fillStyle='#fff';x.fillText(keys.slice(-12)[i],i*w+w/2,252);
+ });
+}
+
+function adjusted(days){
+ const a=days.map(d=>d.pClosing);let f=1;
+ for(let i=days.length-1;i>0;i--){a[i]=days[i].pClosing*f;f*=days[i].priceYesterday/days[i-1].pClosing||1}
+ a[0]=days[0].pClosing*f;return a;
+}
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+
+async function canslim(names,target='cs'){
+ names=names||$('box').value.split(/[،,]/).map(norm).filter(Boolean);
+ $(target).textContent='در حال بررسی...';
+ let M=null,market=null;
+ try{
+  const v=(await get('Index/GetIndexB2History/32097828799138957')).indexB2.sort((a,b)=>a.dEven-b.dEven).map(d=>d.xNivInuClMresIbs);
+  M=v[v.length-1]>avg(v.slice(-50));market=v[v.length-1]/v[v.length-121]-1;
+ }catch(e){}
+ const out=[],bad=[];
+ await pool(names,async name=>{
+  try{
+   const s=(await find(name)).instrumentSearch.find(x=>norm(x.lVal18AFC)===name);
+   const d=s?await history(s.insCode):[];
+   if(d.length<121){bad.push(name);return}
+   const p=adjusted(d),last=p[p.length-1],vol=d.map(x=>x.qTotTran5J);
+   const data=load(s.insCode),q=quarters(data),k=Object.keys(q).sort().pop();
+   let C=null,A=null,I=null;
+   if(k){const [y,n]=k.split('-'),g=growth(q[k],q[(y-1)+'-'+n]);if(g!=null)C=g>=25}
+   const years=Object.keys(data).filter(y=>data[y][3]!=null).sort();
+   const y=Number(years.pop());
+   const g1=growth(data[y]?.[3],data[y-1]?.[3]),g2=growth(data[y-1]?.[3],data[y-2]?.[3]);
+   if(g1!=null&&g2!=null)A=g1>=25&&g2>=25;
+   try{const t=(await get('ClientType/GetClientType/'+s.insCode+'/1/0')).clientType;I=t.buy_N_Volume>t.sell_N_Volume}catch(e){}
+   const f={C,A,N:last>=0.9*Math.max(...p.slice(-250)),S:avg(vol.slice(-5))>=1.4*avg(vol.slice(-50)),L:market==null?null:last/p[p.length-121]-1>market,I,M};
+   const vals=Object.values(f),ok=vals.filter(v=>v===true).length,known=vals.filter(v=>v!=null).length;
+   out.push({s,ok,known,f});
+  }catch(e){bad.push(name)}
+ });
+ out.sort((a,b)=>b.ok/b.known-a.ok/a.known||b.known-a.known);
+ $(target).textContent='';
+ out.forEach((r,i)=>{
+  const b=document.createElement('button');
+  b.textContent=(i?'':'⭐ ')+r.s.lVal18AFC+' | '+r.ok+' از '+r.known+' | '+Object.entries(r.f).map(([k,v])=>k+(v==null?'؟':v?'✅':'❌')).join(' ');
+  b.onclick=()=>analyze(r.s.insCode,r.s.lVal18AFC);
+  $(target).appendChild(b);
+ });
+ const note=document.createElement('p');
+ note.textContent=(out.length?'':'نتیجه‌ای به دست نیامد. ')+(bad.length?'بررسی نشد: '+bad.join('، ')+'. ':'')+'؟ یعنی داده کافی نیست. این رتبه‌بندی توصیه‌ی خرید نیست.';
+ $(target).appendChild(note);
+ return out;
+}
+function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
+const en=t=>String(t).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/ي/g,'ی').replace(/ك/g,'ک');
+
+function period(title){
+ const t=en(title).replace(/\u200c/g,' '),d=t.match(/منتهی به\s*(\d{4})\/(\d\d?)\/\d\d?/);
+ if(!d||!t.includes('صورت')||t.includes('تلفیقی'))return null;
+ const m=t.match(/دوره\s*(\d+)\s*ماهه/);
+ const len=m?Number(m[1]):t.includes('سال مالی')?12:0;
+ if(![3,6,9,12].includes(len))return null;
+ // سال مالی = سالی که دوره‌ی ۱۲ ماهه در آن تمام می‌شود
+ const y=Number(d[1])+(Number(d[2])+12-len>12?1:0);
+ return {y,i:len/3-1};
+}
+
+function netProfit(html){return pick(html,/^سود\s*\(زیان\)\s*خالص(\s*دوره)?$/)}
+function pick(html,re){
+ const m=html.match(/var\s+datasource\s*=\s*(\{.*\});/);
+ if(!m)return null;
+ const clean=v=>en(v).replace(/\u200c/g,' ').trim();
+ for(const sheet of JSON.parse(m[1]).sheets)for(const table of sheet.tables){
+  const label=table.cells.find(c=>re.test(clean(c.value)));
+  if(!label)continue;
+  const c=table.cells.filter(c=>c.rowSequence===label.rowSequence&&c.columnSequence>label.columnSequence).sort((a,b)=>a.columnSequence-b.columnSequence)[0];
+  const t=c?en(c.value).replace(/,/g,'').replace(/^\((.*)\)$/,'-$1').trim():'';
+  if(t!==''&&isFinite(Number(t)))return Number(t);
+ }
+ return null;
+}
+
+async function fromCodal(code,name,shares){
+ const st=$('st'),btn=$('auto');btn.disabled=true;
+ const same=()=>$('st')===st;
+ let got=0,failed=0,why='',step='فهرست گزارش‌ها';
+ try{
+  const picks={};
+  for(let page=1;page<=5;page++){
+   st.textContent='کدال: فهرست گزارش‌ها، صفحه '+page+'...';
+   const body=await getRaw('https://search.codal.ir/api/search/v2/q?Symbol='+encodeURIComponent(en(name))+'&LetterType=6&Childs=false&PageNumber='+page+'&search=true');
+   let r;
+   try{r=JSON.parse(body)}catch(e){throw new Error('پاسخ کدال JSON نیست: '+String(body).slice(0,120))}
+   for(const l of r.Letters){
+    const x=period(l.Title);
+    if(x&&l.Url&&!picks[x.y+'-'+x.i])picks[x.y+'-'+x.i]={...x,url:l.Url};
+   }
+   if(page>=r.Page)break;
+  }
+  const list=Object.values(picks);
+  if(!list.length)why=' هیچ صورت مالی برای «'+name+'» پیدا نشد.';
+  step='متن گزارش';
+  const d=load(code);
+  for(let k=0;k<list.length;k++){
+   if(!same())return;
+   const x=list[k];
+   st.textContent='کدال: خواندن گزارش '+(k+1)+' از '+list.length+'...';
+   try{
+    const url=new URL(x.url,'https://www.codal.ir').href;
+    let v=netProfit(await getRaw(url+'&sheetId=1'));
+    if(v==null)v=netProfit(await getRaw(url));
+    if(v==null){failed++;why=' در بعضی گزارش‌ها سود خالص پیدا نشد.';continue}
+    d[x.y]=d[x.y]||[null,null,null,null];d[x.y][x.i]=v;got++;
+   }catch(e){failed++;why=' خطا در '+step+': '+e.message}
+  }
+  localStorage.setItem('fin_'+code,JSON.stringify(d));
+  const top=list.sort((a,b)=>b.y-a.y||b.i-a.i)[0];
+  if(top)try{const A=pick(await getRaw(new URL(top.url,'https://www.codal.ir').href+'&sheetId=0'),/^جمع\s*(کل\s*)?دارایی\s*ها$/);if(A!=null)localStorage.setItem('ast_'+code,A)}catch(e){}
+  if(same())show(code,shares());
+ }catch(e){why=' خطا در '+step+': '+e.message}
+ st.textContent=got+' گزارش خوانده شد، '+failed+' ناموفق.'+why+(got?' عددها را با کدال تطبیق دهید.':'');
+ btn.disabled=false;
+}
+
+function annual(code,shares){
+ const d=load(code),ys=Object.keys(d).filter(y=>d[y][3]!=null).sort();
+ if(!ys.length){$('yr').textContent='سود سالانه‌ای ثبت نشده است.';return}
+ let h='<b>سود سالانه</b><table><tr><th>سال مالی</th><th>سود خالص (م.ریال)</th><th>EPS</th><th>رشد</th></tr>';
+ ys.forEach(y=>{
+  const v=d[y][3];
+  h+='<tr><td>'+y+'</td><td>'+fa(v)+'</td><td>'+(shares?fa(v*1e6/shares):'—')+'</td><td>'+pc(growth(v,d[y-1]?.[3]))+'</td></tr>';
+ });
+ $('yr').innerHTML=h+'</table>';
+}
+const table=(h,rows)=>'<table><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table>';
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function adj(days){
+ const a=adjusted(days);
+ return days.map((d,i)=>{const f=a[i]/d.pClosing;return {...d,pClosing:a[i],priceMax:d.priceMax*f,priceMin:d.priceMin*f,pDrCotVal:d.pDrCotVal*f}});
+}
+async function extras(code,name,d){
+ const mid=(n,end)=>{const w=d.slice(end-n,end);return (Math.max(...w.map(x=>x.priceMax))+Math.min(...w.map(x=>x.priceMin)))/2};
+ const L=d.length;
+ if(L>=78){
+  const t=mid(9,L),k=mid(26,L),A=(mid(9,L-26)+mid(26,L-26))/2,B=mid(52,L-26),p=d[L-1].pClosing;
+  $('ich').innerHTML='<b>ایچیموکو</b><br>تنکان: '+fa(t)+'<br>کیجون: '+fa(k)+'<br>سنکو A: '+fa(A)+'<br>سنکو B: '+fa(B)+'<br>قیمت '+(p>Math.max(A,B)?'بالای ابر (صعودی)':p<Math.min(A,B)?'زیر ابر (نزولی)':'داخل ابر (خنثی)');
+ }else $('ich').textContent='برای ایچیموکو سابقه کافی نیست.';
+ const f=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric'}),m={};
+ d.forEach(x=>{const n=x.dEven,q=f.formatToParts(new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100)),g=t=>q.find(v=>v.type===t).value;m[g('year')+'-'+g('month').padStart(2,'0')]=x.pClosing});
+ const K=Object.keys(m).sort(),ys=[...new Set(K.map(k=>k.slice(0,4)))].slice(-3);
+ $('mon').innerHTML='<b>بازده ماهانه قیمت</b>'+table(['ماه',...ys],Array.from({length:12},(_,i)=>[i+1,...ys.map(y=>{const j=K.indexOf(y+'-'+String(i+1).padStart(2,'0'));return j>0?((m[K[j]]/m[K[j-1]]-1)*100).toFixed(0)+'٪':'—'})]));
+ const box=$('msg');box.innerHTML='<b>پیام ناظر و افشا</b><div></div><div></div>';
+ const [a,b]=box.querySelectorAll('div');
+ try{const r=(await get('Msg/GetMsgByInsCode/'+code)).msg;a.innerHTML=r.slice(0,5).map(x=>'<p>'+jd(x.dEven)+' — '+esc(x.tseTitle)+'<br>'+esc(x.tseDesc)+'</p>').join('')||'پیامی نیست.'}catch(e){a.textContent='پیام ناظر دریافت نشد.'}
+ try{const r=JSON.parse(await getRaw('https://search.codal.ir/api/search/v2/q?Symbol='+encodeURIComponent(en(name))+'&PageNumber=1&search=true'));b.innerHTML=r.Letters.filter(x=>/افشا|بازگشایی|توقف/.test(en(x.Title))).slice(0,5).map(x=>'<p>'+esc(x.PublishDateTime)+' — '+esc(x.Title)+'</p>').join('')||'افشای تازه‌ای در صفحه اول کدال نیست.'}catch(e){b.textContent='افشا از کدال دریافت نشد.'}
+}
+const read=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))||v}catch(e){return v}};
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+function addAsset(){
+ const t=$('pt').value,q=num($('pq').value),cash=t==='وجه نقد',b=cash?1:num($('pb').value),c=cash?1:num($('pc').value)??b;
+ if(!$('pn').value||!q||!b){alert('نام، تعداد و قیمت خرید را وارد کنید');return}
+ save('pf',[...read('pf',[]),{t,n:$('pn').value,q,b,c}]);portfolio();
+}
+function removeAsset(i){const a=read('pf',[]);a.splice(i,1);save('pf',a);portfolio()}
+async function refresh(){
+ const a=read('pf',[]),bad=[];
+ for(const x of a)if(x.t==='سهام'||x.t==='صندوق')try{
+  const s=(await find(norm(x.n))).instrumentSearch.find(v=>norm(v.lVal18AFC)===norm(x.n)),d=await history(s.insCode);x.c=d[d.length-1].pClosing;
+ }catch(e){bad.push(x.n)}
+ save('pf',a);portfolio();if(bad.length)alert('به‌روز نشد: '+bad.join('، '));
+}
+function portfolio(){
+ const a=read('pf',[]),val=a.reduce((s,x)=>s+x.q*x.c,0),cost=a.reduce((s,x)=>s+x.q*x.b,0),pct=(v,c)=>c?((v/c-1)*100).toFixed(1)+'٪':'—';
+ const h=read('pfh',{}),now=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit'}).formatToParts(new Date()),g=t=>now.find(v=>v.type===t).value;
+ if(a.length){h[g('year')+'-'+g('month')]={val,cost};save('pfh',h)}
+ const K=Object.keys(h).sort(),ret=K.map(k=>h[k].cost?(h[k].val/h[k].cost-1)*100:0);
+ $('pf').innerHTML=table(['دارایی','ارزش (ریال)','سهم','سود/زیان',''],a.map((x,i)=>[esc(x.n)+'<br>'+esc(x.t),fa(x.q*x.c),(x.q*x.c/val*100).toFixed(1)+'٪',fa(x.q*(x.c-x.b))+'<br>'+pct(x.c,x.b),'<a onclick="removeAsset('+i+')">حذف</a>']))+'<p>ارزش کل: '+fa(val)+'<br>سود و زیان: '+fa(val-cost)+'<br>بازده کل: '+pct(val,cost)+'<br>میانگین سود ماهانه: '+(K.length>1?fa((h[K[K.length-1]].val-h[K[K.length-1]].cost-h[K[0]].val+h[K[0]].cost)/(K.length-1)):'از ماه دوم')+'</p>'+table(['ماه','ارزش','بازده'],K.map((k,i)=>[k,fa(h[k].val),ret[i].toFixed(1)+'٪']));
+ const x=$('pg').getContext('2d'),v=K.map(k=>h[k].val),hi=Math.max(...v,1);x.clearRect(0,0,600,220);x.fillStyle='#4ade80';
+ v.forEach((n,i)=>x.fillRect(i*600/v.length+4,220-n/hi*210,600/v.length-8,n/hi*210));
+}
+function backup(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^(pf|pfh|mk|fin_\d+|ast_\d+)$/.test(k))o[k]=localStorage.getItem(k)}$('bk').value=JSON.stringify(o);$('bk').select()}
+const isNum=v=>v===null||Number.isFinite(v);
+function valid(k,v){
+ if(k==='pf')return Array.isArray(v)&&v.every(x=>['سهام','صندوق','طلا','ارز','وجه نقد'].includes(x.t)&&typeof x.n==='string'&&[x.q,x.b,x.c].every(Number.isFinite));
+ if(k==='pfh')return Object.entries(v).every(([d,o])=>/^\d{4}-\d\d$/.test(d)&&Number.isFinite(o.val)&&Number.isFinite(o.cost));
+ if(/^fin_\d+$/.test(k))return Object.entries(v).every(([y,a])=>/^\d{4}$/.test(y)&&Array.isArray(a)&&a.every(isNum));
+ if(/^ast_\d+$/.test(k))return Number.isFinite(v);
+ if(k==='mk')return Array.isArray(v)&&v.every(x=>['car','home'].includes(x.k)&&typeof x.n==='string'&&typeof x.c==='string'&&Number.isFinite(x.v)&&Number.isFinite(x.count)&&Number.isFinite(x.d));
+ return false;
+}
+function restore(){try{if($('bk').value.length>1e6)throw 0;const all=Object.entries(JSON.parse($('bk').value)).filter(([k])=>/^(pf|pfh|mk|fin_\d+|ast_\d+)$/.test(k));if(!all.length||!all.every(([k,v])=>valid(k,JSON.parse(v))))throw 0;all.forEach(([k,v])=>localStorage.setItem(k,v));portfolio();markets();alert('بازیابی شد')}catch(e){alert('متن پشتیبان معتبر نیست')}}
+function tab(i){[1,2,3].forEach(k=>{$('p'+k).hidden=k!==i;$('t'+k).style.background=k===i?'#22c55e':'#27272a';$('t'+k).style.color=k===i?'#052e16':'#fff'})}
+// قله: بالاترین قیمت در ۱۰ روز کاری قبل و بعد
+function peaks(d){return d.filter((x,i)=>i>=10&&i<d.length-10&&d.slice(i-10,i+11).every(y=>y.priceMax<=x.priceMax))}
+function nearPeak(d){
+ const now=d[d.length-1].pDrCotVal;
+ const near=peaks(d).filter(x=>x.priceMax>now&&now>=x.priceMax*.95).sort((a,b)=>a.priceMax-b.priceMax)[0];
+ return near?{now,peak:near.priceMax,date:near.dEven,gap:(1-now/near.priceMax)*100}:null;
+}
+let stopUp=false,busy=false,upFound=[];
+function upperCanslim(){
+ if(!upFound.length){$('upcs').textContent='اول اسکن آپر را بزنید.';return}
+ canslim(upFound.map(f=>norm(f.name)),'upcs');
+}
+async function upper(all){
+ if(busy)return;busy=true;stopUp=false;
+ const st=$('upst'),box=$('upres'),found=[];let bad=0,list=[];
+ box.innerHTML='';upFound=found;$('upcs').textContent='';st.textContent='در حال دریافت فهرست...';
+ try{
+  if(all){
+   const r=await get('ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4&showTraded=true&withBestLimits=false');
+   list=r.marketwatch.filter(x=>x.lva&&!/[0-9۰-۹]$/.test(x.lva)).map(x=>({code:x.insCode,name:x.lva}));
+  }else list=$('box').value.split(/[،,]/).map(norm).filter(Boolean).map(name=>({name}));
+  let done_=0;const count=Number($('rng').value)||0;
+  await pool(list,async x=>{
+   try{
+    if(!x.code)x.code=(await find(x.name)).instrumentSearch.find(v=>norm(v.lVal18AFC)===x.name).insCode;
+    const r=nearPeak(adj(await history(x.code,count)));
+    if(r){
+     found.push({...x,...r});found.sort((a,b)=>a.gap-b.gap);
+     box.innerHTML=table(['نماد (آپر)','قیمت','قله','فاصله','تاریخ قله'],found.map(f=>[esc(f.name),fa(f.now),fa(f.peak),f.gap.toFixed(1)+'٪',jd(f.date)]));
+    }
+   }catch(e){bad++}
+   st.textContent='بررسی '+(++done_)+' از '+list.length+'، آپر: '+found.length;
+  },()=>stopUp);
+  st.textContent=(stopUp?'متوقف شد. ':'تمام شد. ')+found.length+' سهم آپر'+(bad?'، '+bad+' نماد بررسی نشد':'');
+ }catch(e){st.textContent='فهرست بازار دریافت نشد. «اسکن فهرست من» را بزنید. '+e.message}
+ busy=false;
+}
+const DICT={"بازارها":"Markets", "پیشنهادها":"Suggestions","ساخت پیشنهادها (فهرست من + آپرها)":"Build suggestions (my list + upper)", "مقایسه سودآوری و بنیاد فهرست من":"Compare profitability and fundamentals of my list", "قله‌های ۱ سال اخیر": "Peaks of the last year", "قله‌های ۲ سال اخیر": "Peaks of the last 2 years", "قله‌های کل سابقه (کندتر)": "Peaks of full history (slower)", "نمایش CAN SLIM سهم‌های آپر": "Show CAN SLIM for upper stocks", "اول اسکن آپر را بزنید.": "Run the upper scan first.", "بولینگر": "Bollinger", "میانگین ۲۰ روزه": "20-day average", "بورس": "Market", "سرمایه من": "My Portfolio", "آپر": "Upper", "سهم‌هایی که تا ۵٪ زیر یکی از قله‌هایشان هستند.": "Stocks up to 5% below one of their peaks.", "اسکن کل بازار": "Scan whole market", "اسکن فهرست من": "Scan my list", "توقف": "Stop", "رادار سقف": "Breakout radar", "بررسی مقاومت این نمادها": "Check resistance for these symbols", "انتخاب خودکار": "Auto pick", "از فهرست بالا": "from the list above", "تحلیل نماد": "Symbol analysis", "نام نماد، مثلاً فولاد": "Symbol in Persian, e.g. فولاد", "جستجو": "Search", "نمودار دوم: قیمت تعدیل‌شده به دلار (کل سابقه)": "Second chart: adjusted price in USD (full history)", "قیمت، میانگین ۲۰ روزه،": "price, 20-day average,", "میانگین ۵۰ روزه": "50-day average", "سهام": "Stock", "صندوق": "Fund", "طلا": "Gold", "ارز": "Currency", "وجه نقد": "Cash", "نام یا نماد": "Name or symbol", "تعداد (برای نقد: مبلغ)": "Quantity (for cash: amount)", "قیمت خرید واحد (ریال)": "Buy price per unit (IRR)", "قیمت فعلی واحد (ریال)": "Current price per unit (IRR)", "ثبت دارایی": "Add asset", "به‌روزرسانی قیمت سهام و صندوق": "Update stock and fund prices", "متن پشتیبان": "Backup text", "ساخت متن پشتیبان (کپی و نگه دارید)": "Create backup text (copy and keep it)", "بازیابی از متن": "Restore from text", "پاسخی نرسید": "No response", "دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.": "Could not get data. Turn off your VPN and try again.", "در حال جستجو...": "Searching...", "نمادی پیدا نشد.": "No symbol found.", "در حال بررسی...": "Checking...", "امتیاز": "score", "سقف": "High", "مقاومت": "Resistance", "فاصله": "Gap", "یک‌ساله": "1-year", "روزه": "day", "حجم": "Volume", "برابر": "x", "ورود پول حقیقی": "Retail money inflow", "نامشخص": "unknown", "میلیارد تومان": "billion toman", "حمایت": "Support", "حد ضرر پیشنهادی (۳٪ زیر حمایت)": "Suggested stop-loss (3% below support)", "بررسی نشد": "Not checked", "در حال دریافت...": "Loading...", "سابقه‌ی معاملات کمتر از ۵۰ روز است.": "Less than 50 days of history.", "صعودی": "Uptrend", "نزولی": "Downtrend", "خنثی / نامشخص": "Neutral / unclear", "اشباع خرید": "Overbought", "اشباع فروش": "Oversold", "عادی": "Normal", "آخرین روز": "last day", "قیمت پایانی": "Closing price", "ریال": "IRR", "روند": "Trend", "حمایت ۲۰ روزه": "20-day support", "مقاومت ۲۰ روزه": "20-day resistance", "نمودار و حمایت/مقاومت با قیمت تعدیل‌شده است. این تحلیل توصیه‌ی خرید یا فروش نیست.": "Chart and levels use adjusted prices. This is not buy or sell advice.", "بنیادی": "Fundamentals", "گروه": "sector", "سود ۱۲ ماهه (تقریبی)": "12-month profit (approx.)", "داده‌ی بنیادی دریافت نشد.": "Could not get fundamentals.", "خرید حقیقی": "Retail buy", "فروش حقیقی": "Retail sell", "خرید حقوقی": "Institutional buy", "فروش حقوقی": "Institutional sell", "قدرت خریدار به فروشنده": "Buyer/seller power", "داده‌ی خرید و فروش دریافت نشد.": "Could not get buy/sell data.", "صورت سود و زیان سالانه": "Annual income statement", "گزارش ۳ ماهه": "3-month report", "گزارش ۶ ماهه": "6-month report", "گزارش ۹ ماهه": "9-month report", "در حال دریافت قیمت دلار...": "Getting USD rate...", "به دلار (هر دلار": "In USD (1 USD =", "تومان": "toman", "قیمت": "Price", "سود ۱۲ ماهه": "12-month profit", "میلیون دلار": "million USD", "بازده (ریالی | دلار | دلاری)": "Return (IRR | USD rate | in USD)", "۱ ماه": "1 month", "۳ ماه": "3 months", "۱ سال": "1 year", "۳ سال": "3 years", "۵ سال": "5 years", "کل": "All", "شروع داده": "Data starts", "داده‌ی دلار دریافت نشد.": "Could not get USD data.", "سود": "Profit", "خودکار از کدال خوانده می‌شود. در صورت نیاز، سود خالص تجمعی را دستی وارد کنید (میلیون ریال؛ زیان با علامت منفی).": "Read automatically from Codal. If needed, enter cumulative net profit by hand (million IRR; losses negative).", "سال مالی، مثلاً ۱۴۰۴": "Fiscal year, e.g. 1404", "ماهه": "months", "دریافت خودکار از کدال": "Fetch from Codal", "ذخیره سال": "Save year", "منبع: کدال (سود و دارایی)، TSETMC (قیمت و تعداد سهام)": "Source: Codal (profit, assets), TSETMC (price, share count)", "سال مالی را وارد کنید": "Enter the fiscal year", "ذخیره نشد؛ حافظه‌ی WebView فعال نیست.": "Not saved; WebView storage is off.", "مقایسه فصل‌ها (م.ریال)": "Quarter comparison (M IRR)", "سال": "Year", "ف۱": "Q1", "ف۲": "Q2", "ف۳": "Q3", "ف۴": "Q4", "سرمایه (اسمی ۱۰۰۰ ریال)": "Share capital (par 1000 IRR)", "م.ریال": "M IRR", "جمع دارایی‌ها": "Total assets", "دارایی به سود سالانه": "Assets / annual profit", "سود فصلی ثبت نشده است.": "No quarterly profit yet.", "سود فصلی": "Quarterly profit", "فصل": "Quarter", "سود (م.ریال)": "Profit (M IRR)", "EPS فصل": "Quarter EPS", "سال قبل": "Last year", "رشد": "Growth", "نسبت به پارسال": "Ratio to last year", "ف": "Q", "EPS با تعداد سهام فعلی حساب شده است. نمودار: سود هر فصل (سبز سود، قرمز زیان).": "EPS uses the current share count. Chart: profit per quarter (green profit, red loss).", "از": "of", "نتیجه‌ای به دست نیامد.": "No results.", "؟ یعنی داده کافی نیست. این رتبه‌بندی توصیه‌ی خرید نیست.": "? means not enough data. This ranking is not buy advice.", "فهرست گزارش‌ها": "report list", "کدال: فهرست گزارش‌ها، صفحه": "Codal: report list, page", "پاسخ کدال JSON نیست": "Codal reply is not JSON", "هیچ صورت مالی برای": "No financial statement for", "پیدا نشد.": "not found.", "پیدا نشد": "not found", "متن گزارش": "report text", "کدال: خواندن گزارش": "Codal: reading report", "در بعضی گزارش‌ها سود خالص پیدا نشد.": "Net profit not found in some reports.", "خطا در": "Error in", "خطا": "Error", "گزارش خوانده شد،": "reports read,", "ناموفق.": "failed.", "عددها را با کدال تطبیق دهید.": "Verify the figures against Codal.", "سود سالانه‌ای ثبت نشده است.": "No annual profit yet.", "سود سالانه": "Annual profit", "سود خالص (م.ریال)": "Net profit (M IRR)", "ایچیموکو": "Ichimoku", "تنکان": "Tenkan", "کیجون": "Kijun", "سنکو": "Senkou", "قیمت بالای ابر (صعودی)": "Price above cloud (bullish)", "قیمت زیر ابر (نزولی)": "Price below cloud (bearish)", "قیمت داخل ابر (خنثی)": "Price inside cloud (neutral)", "برای ایچیموکو سابقه کافی نیست.": "Not enough history for Ichimoku.", "بازده ماهانه قیمت": "Monthly price return", "ماه": "Month", "پیام ناظر و افشا": "Supervisor messages and disclosures", "پیامی نیست.": "No messages.", "پیام ناظر دریافت نشد.": "Could not get supervisor messages.", "افشای تازه‌ای در صفحه اول کدال نیست.": "No recent disclosure on Codal's first page.", "افشا از کدال دریافت نشد.": "Could not get disclosures from Codal.", "نام، تعداد و قیمت خرید را وارد کنید": "Enter name, quantity and buy price", "به‌روز نشد": "Not updated", "دارایی": "Asset", "ارزش (ریال)": "Value (IRR)", "سهم": "Share", "سود/زیان": "Profit/Loss", "حذف": "Delete", "ارزش کل": "Total value", "سود و زیان": "Profit and loss", "بازده کل": "Total return", "میانگین سود ماهانه": "Average monthly profit", "از ماه دوم": "from the second month", "ارزش": "Value", "بازده": "Return", "بازیابی شد": "Restored", "متن پشتیبان معتبر نیست": "Invalid backup text", "در حال دریافت فهرست...": "Getting the list...", "بررسی": "Checking", "آپر:": "Upper:", "نماد (آپر)": "Symbol (Upper)", "قله": "Peak", "تاریخ قله": "Peak date", "متوقف شد.": "Stopped.", "تمام شد.": "Done.", "سهم آپر": "upper stocks", "نماد بررسی نشد": "symbols not checked", "نماد": "Symbol", "فهرست بازار دریافت نشد. «اسکن فهرست من» را بزنید.": "Could not get the market list. Tap \"Scan my list\"."};
+const L='\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC\u200c';
+const RE=new RegExp('(^|[^'+L+'])('+Object.keys(DICT).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')).join('|')+')(?!['+L+'])','g');
+const tr=t=>String(t).replace(RE,(m,p,k)=>p+DICT[k]).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/٪/g,'%').replace(/،(?= |$)/g,',');
+function setLang(){try{localStorage.setItem('lang',EN?'fa':'en')}catch(e){}location.reload()}
+function translate(node){
+ if(node.nodeType===3){
+  if(node.parentElement&&node.parentElement.closest('#msg div,#lang,script,style,textarea'))return;
+  const t=tr(node.nodeValue);if(t!==node.nodeValue)node.nodeValue=t;return;
+ }
+ if(node.placeholder)node.placeholder=tr(node.placeholder);
+ node.childNodes&&node.childNodes.forEach(translate);
+}
+if(EN){
+ document.documentElement.lang='en';document.documentElement.dir='ltr';$('lang').textContent='فارسی';
+ const show_=window.alert;window.alert=t=>show_(tr(t));
+ translate(document.body);
+ new MutationObserver(list=>list.forEach(m=>m.type==='characterData'?translate(m.target):m.addedNodes.forEach(translate))).observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+const T=(f,e)=>EN?e:f;
+async function web(url){
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);const r=await fetch(url,{signal:c.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)throw new Error(r.status);return await r.json()}
+ catch(e){return JSON.parse(await getRaw(url))}
+}
+let ticking=false;const prev={};
+async function ticker(){
+ if(ticking||document.hidden)return;ticking=true;
+ const num_=v=>Number(String(v).replace(/,/g,''));
+ const live=async key=>{const c=(await web('https://call1.tgju.org/ajax.json?t='+Date.now())).current[key];return [num_(c.p),(c.dt==='low'?-1:1)*Math.abs(num_(c.dp))]};
+ const old=async key=>{const [a,b]=await quote(key);return [a,(a/b-1)*100]};
+ const items=[
+  [T('دلار','USD'),async()=>{let r;try{r=await live('price_dollar_rl')}catch(e){r=await old('price_dollar_rl')}return [r[0]/10,r[1]]}],
+  [T('انس جهانی','Gold oz'),async()=>{const v=Number((await web('https://api.gold-api.com/price/XAU')).price);if(!v)throw new Error('empty');const last=prev.xau||v;prev.xau=v;return [v,(v/last-1)*100]}],
+  [T('شاخص کل','TEDPIX'),async()=>{const v=(await cached('Index/GetIndexB2History/32097828799138957')).indexB2.slice().sort((a,b)=>b.dEven-a.dEven);return [v[0].xNivInuClMresIbs,(v[0].xNivInuClMresIbs/v[1].xNivInuClMresIbs-1)*100]}]];
+ const out=await Promise.all(items.map(async([title,fn],i)=>{
+  try{const [v,g]=await fn();return prev[i]=title+'<br>'+fa(v)+'<br><span style="color:'+(g<0?'#f87171':'#4ade80')+'">'+(g<0?'▼ ':'▲ ')+Math.abs(g).toFixed(2)+'%</span>'}
+  catch(e){return prev[i]?prev[i]+' ⏸':title+'<br>—'}
+ }));
+ $('bar').innerHTML=out.map(t=>'<div style="flex:1">'+t+'</div>').join('');
+ ticking=false;
+}
+async function quote(key){
+ const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/'+key);
+ const l=r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))})).filter(x=>x.d&&x.v>0).sort((a,b)=>b.d-a.d);
+ return [l[0].v,l[1].v];
+}
+// [امسال، سال قبل] برای یک ردیف صورت مالی
+function row(html,re){
+ const m=html.match(/var\s+datasource\s*=\s*(\{.*\});/);
+ if(m)for(const sh of JSON.parse(m[1]).sheets)for(const t of sh.tables){
+  const l=t.cells.find(c=>re.test(en(c.value).replace(/\u200c/g,' ').trim()));
+  if(!l)continue;
+  const v=t.cells.filter(c=>c.rowSequence===l.rowSequence&&c.columnSequence>l.columnSequence).sort((a,b)=>a.columnSequence-b.columnSequence)
+   .map(c=>en(c.value).replace(/,/g,'').replace(/^\((.*)\)$/,'-$1').trim()).map(x=>x!==''&&isFinite(Number(x))?Number(x):null);
+  if(v[0]!=null)return [v[0],v[1]??null];
+ }
+ return [null,null];
+}
+const FIELDS={1:{rev:/^درآمدهای\s*عملیاتی$/,gross:/^سود\s*\(زیان\)\s*ناخالص$/,op:/^سود\s*\(زیان\)\s*عملیاتی$/,ni:/^سود\s*\(زیان\)\s*خالص(\s*دوره)?$/},
+ 0:{ta:/^جمع\s*دارایی\s*ها$/,ca:/^جمع\s*دارایی\s*های\s*جاری$/,inv:/^موجودی\s*مواد\s*و\s*کالا$/,cl:/^جمع\s*بدهی\s*های\s*جاری$/,tl:/^جمع\s*بدهی\s*ها$/,eq:/^جمع\s*حقوق\s*(مالکانه|صاحبان\s*سهام)$/,re:/^سود\s*(\(زیان\))?\s*انباشته$/},
+ 9:{cfo:/^جریان\s*خالص\s*ورود\s*\(خروج\)\s*نقد\s*حاصل\s*از\s*فعالیت\s*های\s*عملیاتی$/}};
+const fcache={};
+async function statements(name){
+ if(fcache[name])return fcache[name];
+ let best=null;
+ for(let page=1;page<=3;page++){
+  const r=JSON.parse(await getRaw('https://search.codal.ir/api/search/v2/q?Symbol='+encodeURIComponent(en(name))+'&LetterType=6&Childs=false&PageNumber='+page+'&search=true'));
+  for(const l of r.Letters){const x=period(l.Title);if(x&&x.i===3&&l.Url&&(!best||x.y>best.y))best={y:x.y,url:l.Url}}
+  if(best||page>=r.Page)break;
+ }
+ if(!best)throw new Error(T('گزارش سالانه پیدا نشد','No annual report found'));
+ const o={year:best.y},url=new URL(best.url,'https://www.codal.ir').href;
+ for(const id in FIELDS){
+  let h='';try{h=await getRaw(url+'&sheetId='+id)}catch(e){}
+  for(const k in FIELDS[id])o[k]=row(h,FIELDS[id][k]);
+ }
+ if(o.ni[0]==null&&o.ta[0]==null)throw new Error(T('ردیف‌های صورت مالی خوانده نشد','Could not read the statement rows'));
+ return fcache[name]=o;
+}
+const div=(a,b)=>a==null||b==null||!b?null:a/b;
+function ratios(o,price,shares){
+ const g=(k,i=0)=>o[k][i],cap=price*shares/1e6,eps=div(g('ni')*1e6,shares),bv=div(g('eq')*1e6,shares);
+ const pos=v=>v==null?null:v>0,up=(a,b)=>a==null||b==null?null:a>b;
+ const roa=i=>div(g('ni',i),g('ta',i)),cur=i=>div(g('ca',i),g('cl',i)),lev=i=>div(g('tl',i),g('ta',i)),gm=i=>div(g('gross',i),g('rev',i)),turn=i=>div(g('rev',i),g('ta',i));
+ // پیوتروسکی: ۸ معیار قابل محاسبه از ۹ معیار
+ const F=[pos(roa(0)),pos(g('cfo')),up(roa(0),roa(1)),up(g('cfo'),g('ni')),up(lev(1),lev(0)),up(cur(0),cur(1)),up(gm(0),gm(1)),up(turn(0),turn(1))];
+ const all=['ca','cl','re','op','ta','eq','tl'].every(k=>g(k)!=null)&&g('ta')&&g('tl');
+ const Z=all?6.56*(g('ca')-g('cl'))/g('ta')+3.26*g('re')/g('ta')+6.72*g('op')/g('ta')+1.05*g('eq')/g('tl'):null;
+ return {gm:gm(0),om:div(g('op'),g('rev')),nm:div(g('ni'),g('rev')),roe:g('eq')>0?div(g('ni'),g('eq')):null,roa:roa(0),
+  cur:cur(0),quick:g('inv')==null?null:div(g('ca')-g('inv'),g('cl')),lev:lev(0),de:g('eq')>0?div(g('tl'),g('eq')):null,turn:turn(0),
+  pe:g('ni')>0?cap/g('ni'):null,pb:g('eq')>0?cap/g('eq'):null,ps:div(cap,g('rev')),
+  rg:growth(g('rev'),g('rev',1)),ng:growth(g('ni'),g('ni',1)),graham:eps>0&&bv>0?Math.sqrt(22.5*eps*bv):null,
+  F:F.filter(v=>v===true).length,known:F.filter(v=>v!=null).length,Z};
+}
+const P=v=>v==null?'—':(v*100).toFixed(1)+'%',N=v=>v==null?'—':v.toFixed(2);
+async function facts(code,name){
+ const [o,i,d]=await Promise.all([statements(name),cached('Instrument/GetInstrumentInfo/'+code),history(code,5)]);
+ const price=d[d.length-1].pClosing;
+ return {o,price,r:ratios(o,price,i.instrumentInfo.zTitad)};
+}
+async function fundamental(code,name){
+ const box=$('fa');box.textContent=T('تحلیل بنیادی: در حال خواندن کدال...','Fundamentals: reading Codal...');
+ const tag=box.dataset.code=code;
+ try{
+  const {o,price,r}=await facts(code,name);
+  if(box.dataset.code!==tag)return;
+  const t=(title,rows)=>'<b>'+title+'</b>'+table([T('شاخص','Metric'),T('مقدار','Value')],rows);
+  box.innerHTML='<b>'+T('تحلیل بنیادی، سال مالی ','Fundamentals, fiscal year ')+o.year+'</b><br>'+
+  t(T('سودآوری','Profitability'),[[T('حاشیه سود ناخالص','Gross margin'),P(r.gm)],[T('حاشیه سود عملیاتی','Operating margin'),P(r.om)],[T('حاشیه سود خالص','Net margin'),P(r.nm)],['ROE',P(r.roe)],['ROA',P(r.roa)]])+
+  t(T('رشد','Growth'),[[T('رشد فروش','Revenue growth'),pc(r.rg)],[T('رشد سود خالص','Net profit growth'),pc(r.ng)]])+
+  t(T('نقدینگی و بدهی','Liquidity and debt'),[[T('نسبت جاری','Current ratio'),N(r.cur)],[T('نسبت آنی','Quick ratio'),N(r.quick)],[T('بدهی به دارایی','Debt / assets'),P(r.lev)],[T('بدهی به حقوق مالکانه','Debt / equity'),N(r.de)],[T('گردش دارایی','Asset turnover'),N(r.turn)]])+
+  t(T('ارزش‌گذاری','Valuation'),[['P/E',N(r.pe)],['P/B',N(r.pb)],['P/S',N(r.ps)],[T('عدد گراهام (ریال)','Graham number (IRR)'),r.graham?fa(r.graham):'—'],[T('قیمت فعلی (ریال)','Current price (IRR)'),fa(price)]])+
+  t(T('سلامت مالی','Financial health'),[[T('امتیاز پیوتروسکی','Piotroski score'),r.F+' / '+r.known],[T('آلتمن Z″','Altman Z″'),r.Z==null?'—':N(r.Z)+' '+(r.Z>2.6?T('(امن)','(safe)'):r.Z<1.1?T('(پرخطر)','(distress)'):T('(خاکستری)','(grey)'))]])+
+  '<p>'+T('— یعنی داده خوانده نشد. با تورم بالا، رشد ریالی لزوماً رشد واقعی نیست. این توصیه‌ی خرید یا فروش نیست.','— means data was not read. With high inflation, growth in rials is not necessarily real growth. Not buy or sell advice.')+'</p>';
+ }catch(e){if(box.dataset.code===tag)box.textContent=T('تحلیل بنیادی انجام نشد: ','Fundamentals failed: ')+e.message}
+}
+async function compare(){
+ const b=$('cmpb'),box=$('cmpr');b.disabled=true;
+ const names=$('box').value.split(/[،,]/).map(norm).filter(Boolean),rows=[],why=[];
+ box.innerHTML='<div></div><div style="overflow-x:auto"></div><div></div>';
+ const [st,tb,er]=box.querySelectorAll('div');
+ for(let k=0;k<names.length;k++){
+  const name=names[k],row={name,r:{}};
+  st.textContent=T('بررسی ','Checking ')+(k+1)+' / '+names.length;
+  try{
+   const x=(await find(name)).instrumentSearch.find(v=>norm(v.lVal18AFC)===name);
+   if(!x)throw new Error(T('نماد پیدا نشد','Symbol not found'));
+   // اول داده‌ی TSETMC که سریع است
+   try{
+    const i=(await cached('Instrument/GetInstrumentInfo/'+x.insCode)).instrumentInfo,d=await history(x.insCode,5);
+    row.eps=Number(i.eps.estimatedEPS)||null;row.spe=Number(i.eps.sectorPE)||null;
+    row.pe=row.eps>0?d[d.length-1].pClosing/row.eps:null;
+   }catch(e){why.push(name+' (TSETMC): '+e.message)}
+   // بعد صورت‌های مالی کدال
+   try{row.r=(await facts(x.insCode,name)).r}catch(e){why.push(name+' (Codal): '+e.message)}
+  }catch(e){why.push(name+': '+e.message)}
+  rows.push(row);
+  rows.sort((a,b)=>(b.r.roe??-1e9)-(a.r.roe??-1e9)||(b.eps??-1e9)-(a.eps??-1e9));
+  tb.innerHTML=table([T('نماد','Symbol'),'EPS','P/E',T('P/E گروه','Sector P/E'),'ROE',T('حاشیه خالص','Net margin'),T('رشد سود','Profit growth'),T('پیوتروسکی','Piotroski')],rows.map(q=>[esc(q.name),q.eps==null?'—':fa(q.eps),N(q.pe??q.r.pe),N(q.spe),P(q.r.roe),P(q.r.nm),pc(q.r.ng),q.r.known?q.r.F+'/'+q.r.known:'—']));
+  er.innerHTML=why.map(w=>'<p>⚠️ '+esc(w)+'</p>').join('');
+ }
+ st.textContent=T('تمام شد.','Done.');b.disabled=false;
+}
+const share=a=>{const k=a.filter(v=>v!=null);return k.length?k.filter(Boolean).length/k.length:null};
+async function score(name,cs){
+ const s=cs.s,d=adj(await history(s.insCode)),p=d.map(v=>v.pClosing),last=p[p.length-1],L=d.length;
+ const m20=avg(p.slice(-20)),m50=avg(p.slice(-50));
+ const mid=(n,e)=>{const w=d.slice(e-n,e);return (Math.max(...w.map(v=>v.priceMax))+Math.min(...w.map(v=>v.priceMin)))/2};
+ const cloud=Math.max((mid(9,L-26)+mid(26,L-26))/2,mid(52,L-26)),R=rsi(p);
+ let r={},spe=null,money=null,power=null;
+ try{r=(await facts(s.insCode,name)).r}catch(e){}
+ try{spe=Number((await cached('Instrument/GetInstrumentInfo/'+s.insCode)).instrumentInfo.eps.sectorPE)||null}catch(e){}
+ try{const t=(await cached('ClientType/GetClientType/'+s.insCode+'/1/0')).clientType;money=(t.buy_I_Volume-t.sell_I_Volume)*d[L-1].pClosing/1e10;const v=(t.buy_I_Volume/t.buy_CountI)/(t.sell_I_Volume/t.sell_CountI);power=isFinite(v)?v:null}catch(e){}
+ const c=(title,val,v,f)=>[title,val,v==null?null:!!f(v)];
+ const yes=v=>v==null?'—':v?T('بله','yes'):T('خیر','no');
+ const group=(title,weight,items,fixed)=>({t:title,w:weight,items,v:fixed!==undefined?fixed:share(items.map(x=>x[2]))});
+ const names={C:T('سود فصل اخیر ۲۵٪+','Latest quarter profit +25%'),A:T('سود سالانه ۲۵٪+','Annual profit +25%'),N:T('نزدیک سقف سال','Near yearly high'),S:T('جهش حجم','Volume surge'),L:T('قوی‌تر از شاخص','Stronger than index'),I:T('خرید حقوقی','Institutional buying'),M:T('بازار صعودی','Market uptrend')};
+ const parts=[
+  group(T('بنیاد','Fundamentals'),30,[c('ROE ≥ 20%',P(r.roe),r.roe,v=>v>=.2),c(T('حاشیه خالص ≥ ۱۵٪','Net margin ≥ 15%'),P(r.nm),r.nm,v=>v>=.15),c(T('پیوتروسکی ≥ ۶۰٪','Piotroski ≥ 60%'),r.known?r.F+'/'+r.known:'—',r.known?r.F/r.known:null,v=>v>=.6),c('Altman Z″ > 2.6',N(r.Z),r.Z,v=>v>2.6),c(T('P/E کمتر از گروه','P/E below sector'),N(r.pe)+' / '+N(spe),r.pe!=null&&spe?r.pe<spe:null,v=>v)]),
+  group(T('روند سوددهی','Profit trend'),15,[c(T('سود رشد کرده','Profit grew'),pc(r.ng),r.ng,v=>v>0),c(T('رشد سود ≥ ۲۵٪','Profit growth ≥ 25%'),pc(r.ng),r.ng,v=>v>=25),c(T('فروش رشد کرده','Revenue grew'),pc(r.rg),r.rg,v=>v>0)]),
+  group(T('روند قیمت','Price trend'),20,[c(T('قیمت بالای میانگین ۲۰','Price above 20-day average'),fa(m20),last>m20,v=>v),c(T('میانگین ۲۰ بالای ۵۰','20-day above 50-day'),fa(m50),m20>m50,v=>v),c(T('بالای ابر ایچیموکو','Above Ichimoku cloud'),fa(cloud),last>cloud,v=>v),c(T('RSI بین ۴۰ و ۷۰','RSI 40 to 70'),fa(R),R>=40&&R<=70,v=>v)]),
+  group('CAN SLIM',20,Object.entries(cs.f).map(([k,v])=>[k+' — '+names[k],yes(v),v]),cs.known?cs.ok/cs.known:null),
+  group(T('پول حقیقی','Retail money'),15,[c(T('ورود پول (میلیارد تومان)','Inflow (billion toman)'),money==null?'—':money.toFixed(1),money,v=>v>0),c(T('قدرت خریدار > ۱','Buyer power > 1'),N(power),power,v=>v>1)])];
+ const have=parts.filter(x=>x.v!=null),w=have.reduce((a,x)=>a+x.w,0);
+ return {name,parts,cover:w,score:w?Math.round(have.reduce((a,x)=>a+x.w*x.v,0)/w*100):0,money,sup:Math.min(...d.slice(-20).map(v=>v.priceMin)),price:last,date:d[L-1].dEven};
+}
+function showSuggest(){
+ const o=read('sg',null),box=$('sg');if(!o)return;
+ if(!o.list.every(x=>x.parts&&x.parts.every(q=>q.items))){box.textContent=T('برای دیدن جزئیات، پیشنهادها را دوباره بسازید.','Build the suggestions again to see details.');return}
+ const detail=x=>x.parts.map(q=>'<p>'+esc(q.t)+' ('+T('وزن ','weight ')+q.w+'): '+(q.v==null?'—':Math.round(q.v*q.w)+' / '+q.w)+'</p>'+table([T('معیار','Criterion'),T('مقدار','Value'),''],q.items.map(i=>[esc(i[0]),esc(i[1]),i[2]==null?'—':i[2]?'✅':'❌']))).join('');
+ const card=x=>'<details class="card"><summary>'+esc(x.name)+' — '+x.score+' / 100 ▾</summary>'+T('قیمت','Price')+': '+fa(x.price)+' | '+T('حمایت','Support')+': '+fa(x.sup)+'<br>'+T('پوشش داده','Data coverage')+': '+x.cover+'%'+detail(x)+'</details>';
+ const good=o.list.filter(x=>x.score>=60&&x.cover>=70).slice(0,5);
+ box.innerHTML='<p>'+T('تاریخ داده: ','Data date: ')+jd(o.date)+'</p>'+(good.length?good.map(card).join(''):'<p>'+T('هیچ نمادی هم امتیاز ۶۰ و هم داده‌ی کافی ندارد.','No symbol has both a score of 60 and enough data.')+'</p>')+
+  '<details><summary>'+T('رتبه همه نمادها','All symbols ranked')+'</summary>'+o.list.map(card).join('')+'</details><p>'+T('امتیاز خودکار با وزن: بنیاد ۳۰، روند سود ۱۵، روند قیمت ۲۰، CAN SLIM ۲۰، پول حقیقی ۱۵. توصیه‌ی خرید نیست و تصمیم با خود شماست.','Automatic score, weights: fundamentals 30, profit trend 15, price trend 20, CAN SLIM 20, retail money 15. Not buy advice; the decision is yours.')+'</p>';
+}
+async function suggest(){
+ const b=$('sgb'),box=$('sg');b.disabled=true;
+ const names=[...new Set([...$('box').value.split(/[،,]/),...upFound.map(f=>f.name)].map(norm).filter(Boolean))].slice(0,40);
+ try{
+  box.textContent=T('در حال محاسبه CAN SLIM...','Computing CAN SLIM...');
+  const cs=await canslim(names,'sgcs'),list=[];
+  for(let i=0;i<cs.length;i++){
+   box.textContent=T('تحلیل ','Analyzing ')+(i+1)+' / '+cs.length;
+   try{list.push(await score(norm(cs[i].s.lVal18AFC),cs[i]))}catch(e){}
+  }
+  if(!list.length)throw new Error(T('داده‌ای دریافت نشد','No data received'));
+  save('sg',{date:Math.max(...list.map(x=>x.date)),list:list.sort((a,b)=>b.score-a.score)});showSuggest();
+ }catch(e){box.textContent=T('ساخته نشد: ','Failed: ')+e.message}
+ b.disabled=false;
+}
+const CITIES=[['تهران','tehran'],['کرج','karaj'],['مشهد','mashhad'],['اصفهان','isfahan'],['شیراز','shiraz'],['تبریز','tabriz'],['قم','qom'],['اهواز','ahvaz'],['رشت','rasht'],['کرمانشاه','kermanshah'],['ارومیه','urmia'],['یزد','yazd']];
+const day=t=>{const x=new Date(t);return x.getFullYear()*10000+(x.getMonth()+1)*100+x.getDate()};
+function markets(){
+ const opts=CITIES.map(c=>'<option value="'+c[0]+'">'+c[0]+'</option>').join('');
+ $('p3').innerHTML='<h2>'+T('بازده بازارها','Market returns')+'</h2><div class="card"><button onclick="returns()">'+T('به‌روزرسانی بازده','Update returns')+'</button><div id="ret"></div></div>'+
+ ['car','home'].map(k=>'<h2>'+(k==='car'?T('قیمت میانگین خودرو','Average car price'):T('قیمت ملک بر اساس شهر','Property price by city'))+'</h2><div class="card"><select id="'+k+'c">'+opts+'</select><input id="'+k+'n" placeholder="'+(k==='car'?T('مدل و سال، مثلاً پژو ۲۰۷ مدل ۱۴۰۳','Model and year'):T('محله یا منطقه','District'))+'"><button onclick="openAds(\''+k+'\')">'+T('دیدن آگهی‌ها در دیوار','Open listings on Divar')+'</button><textarea id="'+k+'v" rows="3" style="width:100%" placeholder="'+(k==='car'?T('قیمت چند آگهی (تومان)، هر کدام در یک خط','Several ad prices (toman), one per line'):T('قیمت هر متر چند آگهی (تومان)، هر کدام در یک خط','Several prices per square metre (toman), one per line'))+'"></textarea><button onclick="addPrice(\''+k+'\')">'+T('محاسبه و ثبت میانگین','Calculate and save average')+'</button><div id="'+k+'l"></div></div>').join('');
+ list();
+}
+function openAds(k){
+ const city=CITIES.find(c=>c[0]===$(k+'c').value)[1],q=encodeURIComponent($(k+'n').value);
+ location.href='https://divar.ir/s/'+city+'/'+(k==='car'?'car':'buy-apartment')+(q?'?q='+q:'');
+}
+function addPrice(k){
+ const v=$(k+'v').value.split('\n').map(num).filter(x=>x>0).sort((a,b)=>a-b),n=$(k+'n').value.trim();
+ if(!n||!v.length){alert(T('نام و دست‌کم یک قیمت را وارد کنید','Enter a name and at least one price'));return}
+ save('mk',[...read('mk',[]),{k,c:$(k+'c').value,n,v:avg(v),count:v.length,d:Date.now()}]);$(k+'v').value='';list();
+}
+function removePrice(i){const a=read('mk',[]);a.splice(i,1);save('mk',a);list()}
+function list(){
+ const a=read('mk',[]);
+ ['car','home'].forEach(k=>{
+  const rows=a.map((x,i)=>({...x,i})).filter(x=>x.k===k).map(x=>{
+   const first=a.find(y=>y.k===k&&y.c===x.c&&y.n===x.n);
+   return [esc(x.n)+'<br>'+esc(x.c),fa(x.v)+'<br>('+x.count+')',jd(day(x.d)),first.d<x.d?((x.v/first.v-1)*100).toFixed(1)+'%':'—','<a onclick="removePrice('+x.i+')">'+T('حذف','Delete')+'</a>'];
+  });
+  $(k+'l').innerHTML=rows.length?table([T('مورد','Item'),T('میانگین (تومان)','Average (toman)'),T('تاریخ','Date'),T('تغییر از اولین ثبت','Change since first'),''],rows):'';
+ });
+}
+async function returns(){
+ const box=$('ret');box.textContent=T('در حال دریافت...','Loading...');
+ const rows=[];
+ for(const [title,key] of [[T('دلار','USD'),'price_dollar_rl'],[T('طلای ۱۸ عیار','18k gold'),'geram18'],[T('سکه امامی','Emami coin'),'sekee']]){
+  try{
+   const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/'+key);
+   const l=r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))})).filter(x=>x.d&&x.v>0).sort((a,b)=>b.d-a.d);
+   rows.push([title,fa(l[0].v/10),...[1,3,12,36].map(m=>{const t=new Date();t.setMonth(t.getMonth()-m);const o=l.find(x=>x.d<=day(t));return o?((l[0].v/o.v-1)*100).toFixed(0)+'%':'—'})]);
+  }catch(e){rows.push([title,'—','—','—','—','—'])}
+ }
+ box.innerHTML='<div style="overflow-x:auto">'+table([T('بازار','Market'),T('قیمت (تومان)','Price (toman)'),T('۱ ماه','1m'),T('۳ ماه','3m'),T('۱ سال','1y'),T('۳ سال','3y')],rows)+'</div><p>'+T('بازده ملک و خودرو از ثبت‌های خودتان، در جدول‌های پایین (ستون تغییر) دیده می‌شود.','Property and car returns come from your own entries, in the Change column below.')+'</p>';
+}
+const HZ={s:10,m:20,l:60},RISK={low:{val:5e11,stop:3},mid:{val:2e11,stop:5},high:{val:5e10,stop:8}};
+let huntStop=false;
+function huntUI(){
+ const o=(v,t)=>'<option value="'+v+'">'+t+'</option>';
+ $('hunt').innerHTML='<h2>'+T('شکار سهم','Stock hunter')+'</h2><div class="card">'+T('افق معامله','Horizon')+'<select id="hz">'+o('s',T('۳ تا ۷ روز','3–7 days'))+o('m',T('۱ تا ۴ هفته','1–4 weeks'))+o('l',T('۱ تا ۳ ماه','1–3 months'))+'</select>'+T('ریسک قابل قبول','Risk')+'<select id="rk">'+o('low',T('کم','Low'))+o('mid',T('متوسط','Medium'))+o('high',T('زیاد','High'))+'</select><button id="hb" onclick="hunt()">'+T('اسکن امروز کل بازار','Scan the whole market')+'</button><button onclick="huntStop=true">'+T('توقف','Stop')+'</button><div id="hs"></div><div id="hr"></div></div>';
+ const c=read('hzr',['m','mid']);$('hz').value=c[0];$('rk').value=c[1];showHunt();
+}
+// آخرین گزارش میان‌دوره‌ای: ستون دوم همان دوره‌ی سال قبل است
+async function interim(name){
+ const r=JSON.parse(await getRaw('https://search.codal.ir/api/search/v2/q?Symbol='+encodeURIComponent(en(name))+'&LetterType=6&Childs=false&PageNumber=1&search=true'));
+ const l=r.Letters.map(x=>({...period(x.Title),url:x.Url})).filter(x=>x.y&&x.url).sort((a,b)=>b.y-a.y||b.i-a.i)[0];
+ if(!l)return {};
+ const h=await getRaw(new URL(l.url,'https://www.codal.ir').href+'&sheetId=1');
+ const ni=row(h,FIELDS[1].ni),rev=row(h,FIELDS[1].rev),g=row(h,FIELDS[1].gross);
+ const up=(a,b)=>a==null||b==null?null:a>b;
+ return {ng:growth(ni[0],ni[1]),rg:growth(rev[0],rev[1]),margin:up(div(g[0],rev[0]),div(g[1],rev[1]))};
+}
+function setup(d,w){
+ const L=d.length,t=d[L-1],p=d.map(v=>v.pClosing),now=t.pDrCotVal;
+ const res=Math.max(...d.slice(L-4-w,L-4).map(v=>v.priceMax));
+ const base=d.slice(L-4,L-1).every(v=>v.priceMax<=res*1.005);
+ const vol=div(t.qTotTran5J,avg(d.slice(L-21,L-1).map(v=>v.qTotTran5J)))||0;
+ const R=rsi(p),past=Math.min(...Array.from({length:10},(_,i)=>rsi(p.slice(0,L-i))));
+ const high=Math.max(...d.slice(-60).map(v=>v.priceMax));
+ return {now,res,base,vol,R,broke:now>=res*1.02,near:now>=res*.95,m20:avg(p.slice(-20)),m50:avg(p.slice(-50)),
+  back:now<=high*.9&&past<40&&R>past&&p[L-1]>avg(p.slice(-5))};
+}
+async function hunt(){
+ const b=$('hb'),st=$('hs'),hz=$('hz').value,rk=$('rk').value,cfg=RISK[rk];
+ save('hzr',[hz,rk]);b.disabled=true;huntStop=false;
+ try{
+  st.textContent=T('دریافت فهرست بازار...','Getting the market list...');
+  const r=await get('ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4&showTraded=true&withBestLimits=false');
+  const uni=r.marketwatch.filter(x=>x.lva&&!/[0-9۰-۹]$/.test(x.lva)).sort((a,b)=>(b.qtc||0)-(a.qtc||0)).slice(0,300);
+  const all=[];let n=0,fail=0;
+  await pool(uni,async x=>{
+   try{
+    const d=adj(await history(x.insCode,100));
+    if(d.length>=HZ.l+5){
+     const t=d[d.length-1],info=(await cached('Instrument/GetInstrumentInfo/'+x.insCode)).instrumentInfo;
+     all.push({code:x.insCode,name:x.lva,date:t.dEven,value:t.qTotCap,info,sec:info.sector?.cSecVal,up:t.pClosing>d[d.length-21].pClosing,...setup(d,HZ[hz])});
+    }
+   }catch(e){fail++}
+   st.textContent=T('مرحله ۱: ','Stage 1: ')+(++n)+' / '+uni.length;
+  },()=>huntStop);
+  if(!all.length)throw new Error(T('داده‌ای دریافت نشد','No data received'));
+  const date=Math.max(...all.map(x=>x.date));
+  const pre=all.filter(x=>x.date===date&&!(x.value<cfg.val)&&!(rk==='low'&&x.R>70)&&((x.vol>=1.5&&x.near)||x.back));
+  const cands=[];n=0;
+  await pool(pre,async x=>{
+   try{
+    const t=(await cached('ClientType/GetClientType/'+x.code+'/1/0')).clientType;
+    x.money=(t.buy_I_Volume-t.sell_I_Volume)*x.now/1e10;x.power=div(t.buy_I_Volume/t.buy_CountI,t.sell_I_Volume/t.sell_CountI);
+    if(x.money>0)cands.push(x);
+   }catch(e){fail++}
+   st.textContent=T('مرحله ۲، پول حقیقی: ','Stage 2, money flow: ')+(++n)+' / '+pre.length;
+  },()=>huntStop);
+  cands.sort((a,b)=>b.vol-a.vol);
+  const top=cands.slice(0,40);
+  for(let i=0;i<top.length&&!huntStop;i++){
+   const x=top[i];st.textContent=T('مرحله ۳، بنیاد: ','Stage 3, fundamentals: ')+(i+1)+' / '+top.length;
+   let f={};try{f=await interim(norm(x.name))}catch(e){}
+   const eps=Number(x.info.eps?.estimatedEPS)||null,spe=Number(x.info.eps?.sectorPE)||null,pe=eps>0?x.now/eps:null;
+   const peers=all.filter(y=>y.sec===x.sec&&y.code!==x.code),is=(v,fn)=>v==null?null:fn(v);
+   const parts=[
+    [T('تکنیکال','Technical'),25,share([x.now>x.m20,x.m20>x.m50,x.near,x.base,x.broke])],
+    [T('پول حقیقی','Retail money'),20,share([x.money>0,is(x.power,v=>v>1),is(x.power,v=>v>1.5)])],
+    [T('رشد سود','Profit growth'),20,share([is(f.ng,v=>v>0),is(f.ng,v=>v>=25),is(f.rg,v=>v>0),f.margin??null])],
+    [T('حجم','Volume'),15,share([x.vol>=1,x.vol>=1.5,x.vol>=2])],
+    [T('صنعت','Industry'),10,peers.length>=2?peers.filter(y=>y.up).length/peers.length:null],
+    [T('ارزش‌گذاری','Valuation'),10,eps==null?null:share([pe!=null&&pe<15,pe!=null&&spe?pe<spe:null])]];
+   const have=parts.filter(q=>q[2]!=null),w=have.reduce((a,q)=>a+q[1],0);
+   const cat=[];if(x.near||x.broke)cat.push('h');if(f.ng>=25)cat.push('g');if(x.back)cat.push('r');
+   const why=[T('حجم ','Volume ')+x.vol.toFixed(1)+T(' برابر میانگین ماه','x monthly average'),T('ورود پول حقیقی ','Retail inflow ')+x.money.toFixed(1)+T(' میلیارد تومان',' billion toman'),
+    x.broke?T('بیش از ۲٪ بالای مقاومت ','More than 2% above resistance ')+fa(x.res):x.near?T('نزدیک مقاومت ','Near resistance ')+fa(x.res):T('برگشت پس از اصلاح','Turning after a correction')];
+   if(f.ng!=null)why.push(T('رشد سود دوره نسبت به پارسال ','Period profit growth vs last year ')+pc(f.ng));
+   x.out={name:x.name,score:Math.round(have.reduce((a,q)=>a+q[1]*q[2],0)/w*100),cover:w,cat,why,parts,price:x.now,res:x.res,stop:x.now*(1-cfg.stop/100),signal:x.broke&&x.base&&x.vol>=1.5&&x.money>0&&x.power>1};
+  }
+  const list=top.map(x=>x.out).filter(Boolean).sort((a,b)=>b.score-a.score);
+  save('hunt',{date,list,hz,rk});showHunt();
+  st.textContent=(huntStop?T('متوقف شد؛ نتیجه ناقص است. ','Stopped; results are partial. '):T('تمام شد. ','Done. '))+uni.length+T(' نماد پرمعامله بررسی شد',' most traded symbols scanned')+(fail?'، '+fail+T(' خطا',' errors'):'');
+ }catch(e){st.textContent=T('اسکن انجام نشد: ','Scan failed: ')+e.message}
+ b.disabled=false;
+}
+function showHunt(){
+ const o=read('hunt',null);if(!o)return;
+ const card=x=>'<details class="card"><summary>'+(x.signal?'🟢 ':'')+esc(x.name)+' — '+x.score+' / 100 ▾'+(x.score>=75&&x.cover>=70?' ⭐':'')+'</summary>'+x.why.map(w=>'<p>• '+esc(w)+'</p>').join('')+table([T('معیار','Criterion'),T('امتیاز','Score')],x.parts.map(q=>[esc(q[0]),q[2]==null?'—':Math.round(q[1]*q[2])+' / '+q[1]]))+T('قیمت','Price')+': '+fa(x.price)+' | '+T('حد ضرر','Stop-loss')+': '+fa(x.stop)+'<br>'+T('پوشش داده','Data coverage')+': '+x.cover+'%</details>';
+ const sec=(title,l)=>'<h2>'+title+'</h2>'+(l.length?l.slice(0,10).map(card).join(''):'<p>'+T('موردی نیست.','None.')+'</p>');
+ $('hr').innerHTML='<p>'+T('تاریخ داده: ','Data date: ')+jd(o.date)+'<br>'+T('⭐ بالای ۷۵ امتیاز (فهرست بررسی خرید) | 🟢 شکست معتبر','⭐ above 75 (review list) | 🟢 confirmed breakout')+'</p>'+
+  sec(T('۱۰ سهم برتر','Top 10'),o.list)+sec(T('شکارچی','Hunter'),o.list.filter(x=>x.cat.includes('h')))+sec(T('رشد بنیادی','Fundamental growth'),o.list.filter(x=>x.cat.includes('g')))+sec(T('بازگشتی','Reversal'),o.list.filter(x=>x.cat.includes('r')))+'<p>'+T('این چارچوب تحلیلی است و تضمین سود نیست.','This is an analysis framework, not a profit guarantee.')+'</p>';
+}
+huntUI();markets();portfolio();tab(1);showSuggest();ticker();setInterval(ticker,20000);
+</script>
+</body>
+</html>
