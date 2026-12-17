@@ -721,7 +721,7 @@ async function score(name,cs){
  const names={C:T('سود فصل اخیر ۲۵٪+','Latest quarter profit +25%'),A:T('سود سالانه ۲۵٪+','Annual profit +25%'),N:T('نزدیک سقف سال','Near yearly high'),S:T('جهش حجم','Volume surge'),L:T('قوی‌تر از شاخص','Stronger than index'),I:T('خرید حقوقی','Institutional buying'),M:T('بازار صعودی','Market uptrend')};
  const parts=[
   group(T('بنیاد','Fundamentals'),30,[c('ROE ≥ 20%',P(r.roe),r.roe,v=>v>=.2),c(T('حاشیه خالص ≥ ۱۵٪','Net margin ≥ 15%'),P(r.nm),r.nm,v=>v>=.15),c(T('پیوتروسکی ≥ ۶۰٪','Piotroski ≥ 60%'),r.known?r.F+'/'+r.known:'—',r.known?r.F/r.known:null,v=>v>=.6),c('Altman Z″ > 2.6',N(r.Z),r.Z,v=>v>2.6),c(T('P/E کمتر از گروه','P/E below sector'),N(r.pe)+' / '+N(spe),r.pe!=null&&spe?r.pe<spe:null,v=>v)]),
-  group(T('روند سوددهی','Profit trend'),15,[c(T('سود رشد کرده','Profit grew'),pc(r.ng),r.ng,v=>v>0),c(T('رشد سود ≥ ۲۵٪','Profit growth ≥ 25%'),pc(r.ng),r.ng,v=>v>=25),c(T('فروش رشد کرده','Revenue grew'),pc(r.rg),r.rg,v=>v>0)]),
+  group(T('روند سوددهی','Profit trend'),15,[c(T('سود رشد کرده','Profit grew'),pc(r.ng),r.ng,v=>v>0),c(T('رشد سود ≥ ۱۰٪','Profit growth ≥ 10%'),pc(r.ng),r.ng,v=>v>=10),c(T('فروش رشد کرده','Revenue grew'),pc(r.rg),r.rg,v=>v>0)]),
   group(T('روند قیمت','Price trend'),20,[c(T('قیمت بالای میانگین ۲۰','Price above 20-day average'),fa(m20),last>m20,v=>v),c(T('میانگین ۲۰ بالای ۵۰','20-day above 50-day'),fa(m50),m20>m50,v=>v),c(T('بالای ابر ایچیموکو','Above Ichimoku cloud'),fa(cloud),last>cloud,v=>v),c(T('RSI بین ۴۰ و ۷۰','RSI 40 to 70'),fa(R),R>=40&&R<=70,v=>v)]),
   group('CAN SLIM',20,Object.entries(cs.f).map(([k,v])=>[k+' — '+names[k],yes(v),v]),cs.known?cs.ok/cs.known:null),
   group(T('پول حقیقی','Retail money'),15,[c(T('ورود پول (میلیارد تومان)','Inflow (billion toman)'),money==null?'—':money.toFixed(1),money,v=>v>0),c(T('قدرت خریدار > ۱','Buyer power > 1'),N(power),power,v=>v>1)])];
@@ -816,7 +816,7 @@ function setup(d,w){
  const vol=div(t.qTotTran5J,avg(d.slice(L-21,L-1).map(v=>v.qTotTran5J)))||0;
  const R=rsi(p),past=Math.min(...Array.from({length:10},(_,i)=>rsi(p.slice(0,L-i))));
  const high=Math.max(...d.slice(-60).map(v=>v.priceMax));
- return {now,res,base,vol,R,broke:now>=res*1.02,near:now>=res*.95,m20:avg(p.slice(-20)),m50:avg(p.slice(-50)),
+ return {now,res,base,vol,R,broke:now>=res*1.02,near:now>=res*.93,m20:avg(p.slice(-20)),m50:avg(p.slice(-50)),
   back:now<=high*.9&&past<40&&R>past&&p[L-1]>avg(p.slice(-5))};
 }
 async function hunt(){
@@ -839,18 +839,19 @@ async function hunt(){
   },()=>huntStop);
   if(!all.length)throw new Error(T('داده‌ای دریافت نشد','No data received'));
   const date=Math.max(...all.map(x=>x.date));
-  const pre=all.filter(x=>x.date===date&&!(x.value<cfg.val)&&!(rk==='low'&&x.R>70)&&((x.vol>=1.5&&x.near)||x.back));
+  const pre=all.filter(x=>x.date===date&&!(x.value<cfg.val)&&!(rk==='low'&&x.R>70)&&(x.near||x.back));
   const cands=[];n=0;
   await pool(pre,async x=>{
    try{
     const t=(await cached('ClientType/GetClientType/'+x.code+'/1/0')).clientType;
     x.money=(t.buy_I_Volume-t.sell_I_Volume)*x.now/1e10;x.power=div(t.buy_I_Volume/t.buy_CountI,t.sell_I_Volume/t.sell_CountI);
-    if(x.money>0)cands.push(x);
+    if(x.near||x.money>0)cands.push(x);
    }catch(e){fail++}
    st.textContent=T('مرحله ۲، پول حقیقی: ','Stage 2, money flow: ')+(++n)+' / '+pre.length;
   },()=>huntStop);
-  cands.sort((a,b)=>b.vol-a.vol);
-  const top=cands.slice(0,40);
+  const rank=x=>(x.money>0?2:0)+Math.min(x.vol,3)+(x.near?1:0)+(x.broke?1:0);
+  cands.sort((a,b)=>rank(b)-rank(a));
+  const top=cands.slice(0,60);
   for(let i=0;i<top.length&&!huntStop;i++){
    const x=top[i];st.textContent=T('مرحله ۳، بنیاد: ','Stage 3, fundamentals: ')+(i+1)+' / '+top.length;
    let f={};try{f=await interim(norm(x.name))}catch(e){}
@@ -859,14 +860,14 @@ async function hunt(){
    const parts=[
     [T('تکنیکال','Technical'),25,share([x.now>x.m20,x.m20>x.m50,x.near,x.base,x.broke])],
     [T('پول حقیقی','Retail money'),20,share([x.money>0,is(x.power,v=>v>1),is(x.power,v=>v>1.5)])],
-    [T('رشد سود','Profit growth'),20,share([is(f.ng,v=>v>0),is(f.ng,v=>v>=25),is(f.rg,v=>v>0),f.margin??null])],
+    [T('رشد سود','Profit growth'),20,share([is(f.ng,v=>v>0),is(f.ng,v=>v>=10),is(f.rg,v=>v>0),f.margin??null])],
     [T('حجم','Volume'),15,share([x.vol>=1,x.vol>=1.5,x.vol>=2])],
     [T('صنعت','Industry'),10,peers.length>=2?peers.filter(y=>y.up).length/peers.length:null],
     [T('ارزش‌گذاری','Valuation'),10,eps==null?null:share([pe!=null&&pe<15,pe!=null&&spe?pe<spe:null])]];
    const have=parts.filter(q=>q[2]!=null),w=have.reduce((a,q)=>a+q[1],0);
-   const cat=[];if(x.near||x.broke)cat.push('h');if(f.ng>=25)cat.push('g');if(x.back)cat.push('r');
-   const why=[T('حجم ','Volume ')+x.vol.toFixed(1)+T(' برابر میانگین ماه','x monthly average'),T('ورود پول حقیقی ','Retail inflow ')+x.money.toFixed(1)+T(' میلیارد تومان',' billion toman'),
-    x.broke?T('بیش از ۲٪ بالای مقاومت ','More than 2% above resistance ')+fa(x.res):x.near?T('نزدیک مقاومت ','Near resistance ')+fa(x.res):T('برگشت پس از اصلاح','Turning after a correction')];
+   const cat=[];if(x.near||x.broke)cat.push('h');if(f.ng>=10)cat.push('g');if(x.back)cat.push('r');
+   const why=[T('حجم ','Volume ')+x.vol.toFixed(1)+T(' برابر میانگین ماه','x monthly average'),(x.money>0?T('ورود پول حقیقی ','Retail inflow '):T('خروج پول حقیقی ','Retail outflow '))+Math.abs(x.money).toFixed(1)+T(' میلیارد تومان',' billion toman'),
+    x.broke?T('بیش از ۲٪ بالای مقاومت ','More than 2% above resistance ')+fa(x.res):x.near?(x.now<x.res?((1-x.now/x.res)*100).toFixed(1)+T('٪ زیر قله ','% below peak ')+fa(x.res):T('روی قله ','At the peak ')+fa(x.res)):T('برگشت پس از اصلاح','Turning after a correction')];
    if(f.ng!=null)why.push(T('رشد سود دوره نسبت به پارسال ','Period profit growth vs last year ')+pc(f.ng));
    x.out={name:x.name,score:Math.round(have.reduce((a,q)=>a+q[1]*q[2],0)/w*100),cover:w,cat,why,parts,price:x.now,res:x.res,stop:x.now*(1-cfg.stop/100),signal:x.broke&&x.base&&x.vol>=1.5&&x.money>0&&x.power>1};
   }
