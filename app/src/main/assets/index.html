@@ -773,7 +773,7 @@ function markets(){
  const opts=CITIES.map(c=>'<option value="'+c[0]+'">'+c[0]+'</option>').join('');
  $('p3').innerHTML='<h2>'+T('بازده بازارها','Market returns')+'</h2><div class="card"><button onclick="returns()">'+T('به‌روزرسانی بازده','Update returns')+'</button><div id="ret"></div></div>'+
  ['car','home'].map(k=>'<h2>'+(k==='car'?T('قیمت میانگین خودرو','Average car price'):T('قیمت ملک بر اساس شهر','Property price by city'))+'</h2><div class="card"><select id="'+k+'c">'+opts+'</select>'+(k==='home'?'<select id="ptype"><option value="آپارتمان">'+T('آپارتمان','Apartment')+'</option><option value="زمین">'+T('زمین','Land')+'</option><option value="ویلا">'+T('ویلا','Villa')+'</option></select>':'')+'<input id="'+k+'n" placeholder="'+(k==='car'?T('مدل و سال، مثلاً پژو ۲۰۷ مدل ۱۴۰۳','Model and year'):T('محله یا منطقه','District'))+'"><button onclick="openAds(\''+k+'\')">'+T('دیدن آگهی‌ها در دیوار','Open listings on Divar')+'</button><textarea id="'+k+'v" rows="3" style="width:100%" placeholder="'+(k==='car'?T('قیمت چند آگهی (تومان)، هر کدام در یک خط','Several ad prices (toman), one per line'):T('هر آگهی در یک خط، مثلاً: ۵ میلیارد و ۲۰۰ میلیون، ۱۲۰ متر (یا فقط قیمت هر متر)','One ad per line: total price, area in متر (or just price per metre)'))+'"></textarea><button onclick="addPrice(\''+k+'\')">'+T('محاسبه و ثبت میانگین','Calculate and save average')+'</button><div id="'+k+'l"></div></div>').join('');
- $('homel').insertAdjacentHTML('beforebegin','<button onclick="moj()">'+T('دریافت قیمت خانه از moj3.ir','Get house prices from moj3.ir')+'</button><div id="moj"></div>');
+ $('homel').insertAdjacentHTML('beforebegin','<button onclick="mojUpdate(true)">'+T('به‌روزرسانی قیمت خانه از moj3.ir','Update house prices from moj3.ir')+'</button><div id="mojst"></div><div id="mojs"></div>');mojSaved();mojUpdate();
  list();
 }
 function openAds(k){
@@ -817,6 +817,37 @@ function toman(text,head){
  if(!/میلیارد|میلیون/.test(t))v*=/میلیارد/.test(unit)?1e9:/میلیون/.test(unit)?1e6:1;
  if(/ریال/.test(unit))v/=10;
  return v>=1e6?v:0;
+}
+const MOJ={"prov": [["تهران", "۲۴۳"], ["خراسان رضوی", "۱۲۶"], ["همدان", "۱۱۹"], ["قم", "۱۱۹"], ["فارس", "۱۱۴"], ["البرز", "۱۱۴"], ["هرمزگان", "۱۱۱"], ["مرکزی", "۱۰۹"], ["مازندران", "۱۰۹"], ["گیلان", "۱۰۷"], ["آذربایجان غربی", "۱۰۲"], ["یزد", "۱۰۱"], ["قزوین", "۱۰۱"], ["زنجان", "۱۰۱"], ["آذربایجان شرقی", "۱۰۰"], ["اردبیل", "۹۹"], ["اصفهان", "۹۸"], ["کرمانشاه", "۹۸"], ["چهارمحال و بختیاری", "۹۳"], ["کردستان", "۹۲"], ["گلستان", "۸۸"], ["لرستان", "۸۸"], ["خوزستان", "۸۷"], ["سمنان", "۷۳"], ["کرمان", "۷۲"], ["خراسان شمالی", "۷۰"], ["خراسان جنوبی", "۶۹"], ["ایلام", "۶۸"], ["سیستان و بلوچستان", "۶۸"], ["بوشهر", "۶۶"], ["کهگیلویه و بویراحمد", "۶۲"]], "dist": [["منطقه ۱", "نیاوران، زعفرانیه، الهیه", "۸۵۰"], ["منطقه ۲", "سعادت‌آباد، شهرک غرب", "۵۷۵"], ["منطقه ۳", "قلهک، سیدخندان، اختیاریه", "۵۶۶"], ["منطقه ۴", "تهرانپارس، حکیمیه", "۳۱۳"], ["منطقه ۵", "جنت‌آباد، شهرزیبا", "۴۰۵"], ["منطقه ۶", "یوسف‌آباد، جردن، ونک", "۵۸۷"], ["منطقه ۷", "بهار، نظام‌آباد", "۲۳۱"], ["منطقه ۸", "نارمک، فدک", "۳۵۵"], ["منطقه ۹", "استاد معین، مهرآباد", "۲۷۴"], ["منطقه ۱۰", "بریانک، سلسبیل", "۲۳۱"], ["منطقه ۱۱", "انقلاب، شیخ هادی", "۲۳۶"], ["منطقه ۱۲", "بازار، بهارستان", "۳۶۸"], ["منطقه ۱۳", "پیروزی، نیروی هوایی", "۳۳۸"], ["منطقه ۱۴", "دولاب، آهنگ", "۲۲۳"], ["منطقه ۱۵", "افسریه، مشیریه", "۱۹۷"], ["منطقه ۱۶", "نازی‌آباد، جوادیه", "۱۷۹"], ["منطقه ۱۷", "امامزاده حسن، بلورسازی", "۱۸۸"], ["منطقه ۱۸", "یافت‌آباد، خلیج فارس", "۱۸۶"], ["منطقه ۱۹", "عبدل‌آباد، نعمت‌آباد", "۱۶۳"], ["منطقه ۲۰", "شهرری، صفائیه", "۱۹۶"], ["منطقه ۲۱", "تهرانسر، آزادی", "۱۹۹"], ["منطقه ۲۲", "شهرک راه آهن، پیکان‌شهر", "۳۲۳"]], "ret": [["دارایی", "۱ ماهه", "۳ ماهه", "۶ ماهه", "۱۲ ماهه", "۳ ساله", "۵ ساله", "۱۰ ساله", "از سال ۹۲"], ["مسکن", "+۱۷٪", "+۵۱٪", "+۷۹٪", "+۲۰۱٪", "+۳۰۸٪", "+۸۴۵٪", "+۷٬۱۷۰٪", "+۸٬۲۹۷٪"], ["دلار", "+۷٪", "+۲۴٪", "+۸۰٪", "+۹۸٪", "+۳۸۹٪", "+۱٬۰۰۰٪", "+۷٬۵۹۷٪", "+۹٬۴۸۴٪"], ["طلا", "+۱۰٪", "+۵٪", "+۵۶٪", "+۶۰٪", "+۶۷۵٪", "+۱٬۹۵۲٪", "+۲۲٬۰۵۰٪", "+۲۵٬۸۸۱٪"], ["شاخص خودروهای داخلی", "+۲٪", "+۳۰٪", "+۴۴٪", "+۲۱۴٪", "—", "—", "—", "—"]]};
+const fnum=t=>Number(en(t).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[,٬]/g,''));
+function mojSaved(){
+ const money=m=>{const v=fnum(m)*1e6;return [fa(v),usdToman?'$'+fa(v/usdToman):'—']},head=[T('تومان هر متر','Toman / m²'),T('دلار هر متر','USD / m²')];
+ const block=(title,h,rows)=>'<details><summary>'+title+' ▾</summary><div style="overflow-x:auto">'+table(h,rows)+'</div></details>';
+ const M=mojData(),E=a=>a.map(esc);
+ $('mojs').innerHTML='<p>'+T('منبع: moj3.ir، تاریخ داده ','Source: moj3.ir, data date ')+(M.at?jd(day(M.at)):'1405/09/26')+'. '+T('دلار با نرخ روز برنامه حساب می‌شود.','USD uses the current app rate.')+'</p>'+
+  block(T('مناطق ۲۲گانه تهران','Tehran districts'),[T('منطقه','District'),...head],M.dist.map(r=>[esc(r[0])+'<br><small>'+esc(r[1])+'</small>',...money(r[2])]))+
+  block(T('استان‌ها','Provinces'),[T('استان','Province'),...head],M.prov.map(r=>[esc(r[0]),...money(r[1])]))+
+  block(T('بازده مسکن، دلار، طلا و خودرو','Returns: housing, USD, gold, cars'),E(M.ret[0]),M.ret.slice(1).map(E));
+}
+function parseMoj(html){
+ const d=new DOMParser().parseFromString(html,'text/html'),txt=e=>e?e.textContent.trim():'';
+ const prov=[...d.querySelectorAll('.hp-list__item')].map(e=>[txt(e.querySelector('.hp-list__name')),txt(e.querySelector('.hp-list__price'))]);
+ const dist=[...d.querySelectorAll('.hp-teh__table tbody tr')].map(r=>[txt(r.cells[0]),txt(r.cells[1]),txt(r.cells[2]).split(/\s+/)[0]]);
+ const ret=[...d.querySelectorAll('.hp-returns-table tr')].map(r=>[...r.cells].map(txt));
+ // فقط اگر کامل و عددی بود پذیرفته می‌شود
+ const ok=prov.length>=25&&dist.length>=20&&ret.length>=4&&prov.every(r=>fnum(r[1])>0)&&dist.every(r=>fnum(r[2])>0);
+ return ok?{prov,dist,ret,at:Date.now()}:null;
+}
+function mojData(){const o=read('moj',null);return o&&o.prov&&o.dist&&o.ret?o:MOJ}
+async function mojUpdate(force){
+ const old=read('moj',null),st=$('mojst');
+ if(!force&&old&&Date.now()-old.at<864e5)return;
+ st.textContent=T('در حال به‌روزرسانی...','Updating...');
+ try{
+  const o=parseMoj(await getRaw('https://moj3.ir/price/house/'));
+  if(!o)throw new Error(T('ساختار صفحه خوانده نشد','Could not read the page structure'));
+  save('moj',o);mojSaved();st.textContent=T('به‌روز شد.','Updated.');
+ }catch(e){st.textContent=T('به‌روزرسانی نشد؛ داده‌ی قبلی نمایش داده می‌شود: ','Update failed; showing earlier data: ')+e.message}
 }
 async function moj(){
  const box=$('moj'),link='<p><a href="https://moj3.ir/price/house/">'+T('باز کردن سایت','Open the site')+'</a></p>';
