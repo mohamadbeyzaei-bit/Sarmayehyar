@@ -1112,23 +1112,24 @@ const TZM={"comp": {"stocks": 44.56, "bullion": 6.5, "funds": 1.2, "bonds": 4.91
 const TZ_CFG={drop:-2,dd:-5,outShare:.5,power:.7};
 function tzmRender(){
  const b=$('tzm');if(!b)return;
- const f=FUNDS0[0],rows=f.s.filter(r=>!/شمش/.test(r[0])),tot=rows.reduce((a,r)=>a+r[8],0);
+ const R=REP(),rows=R.s.filter(r=>!/شمش/.test(r[0])),tot=rows.reduce((a,r)=>a+r[8],0);
  const top=rows.slice().sort((x,y)=>y[8]-x[8]).slice(0,10);
  const bought=rows.filter(r=>r[6]>r[1]&&r[3]>0).sort((x,y)=>y[3]-x[3]).slice(0,8);
  const sold=rows.filter(r=>r[6]<r[1]&&r[5]>0).sort((x,y)=>y[5]-x[5]).slice(0,8);
  const fresh=rows.filter(r=>r[1]===0&&r[6]>0).map(r=>r[0]),gone=rows.filter(r=>r[1]>0&&r[6]===0).map(r=>r[0]);
- const cs=TZM.contrib.filter(c=>!/شمش/.test(c[0])).sort((x,y)=>y[1]-x[1]);
- const C=TZM.comp,col=['#14b8a6','#f59e0b','#8b5cf6','#3b82f6','#22c55e','#94a3b8'],cn=[T('سهام','Stocks'),T('شمش','Bullion'),T('صندوق‌ها','Funds'),T('اوراق','Bonds'),T('سپرده','Deposits'),T('سایر','Other')],cv2=[C.stocks,C.bullion,C.funds,C.bonds,C.deposits,C.other];
- const inc=TZM.income.map(q=>q[1]),it=inc.reduce((a,v)=>a+v,0);
+ const cs=R.contrib.filter(c=>!/شمش/.test(c[0])).sort((x,y)=>y[1]-x[1]);
+ const C=R.comp,col=['#14b8a6','#f59e0b','#8b5cf6','#3b82f6','#22c55e','#94a3b8'],cn=[T('سهام','Stocks'),T('شمش','Bullion'),T('صندوق‌ها','Funds'),T('اوراق','Bonds'),T('سپرده','Deposits'),T('سایر','Other')],cv2=[C.stocks,C.bullion,C.funds,C.bonds,C.deposits,C.other];
+ const inc=R.income.map(q=>q[1]),it=inc.reduce((a,v)=>a+v,0);
  const dir=v=>'<span dir="ltr" style="color:'+(v>=0?'#4ade80':'#f87171')+'">'+(v>0?'+':'')+bt(v)+'</span>';
  b.innerHTML='<div class="card"><h2>'+T('صندوق تضمین اصل سرمایه مفید','Mofid capital-guarantee fund')+'</h2>'+
  '<div id="tza"></div>'+
  '<p>'+T('نماد برای پایش قیمت: ','Symbol to monitor: ')+'<input id="tzs" value="'+esc(localStorage.getItem('tzsym')||'تضمین')+'" style="width:110px"> <button onclick="localStorage.setItem(\'tzsym\',$(\'tzs\').value);tzmCheck()">'+T('بررسی الان','Check now')+'</button></p>'+
  '<p>'+T('هشدار فقط وقتی کار می‌کند که برنامه باز باشد (هر ۵ دقیقه). وقتی بسته است اعلانی نمی‌رسد.','Alerts only run while the app is open (every 5 minutes). Nothing is sent when it is closed.')+'</p>'+
+ '<p>'+T('به‌روزرسانی گزارش ماهانه: فایل اکسل «صورت وضعیت پرتفوی» صندوق را از کدال انتخاب کنید.','Update the monthly report: pick the fund\'s portfolio-statement xlsx from Codal.')+'<br><input type="file" accept=".xlsx" onchange="tzmImport(this.files[0])"> <button onclick="localStorage.removeItem(\'tzrep\');tzmRender();tzmCheck()">'+T('گزارش پیش‌فرض','Default report')+'</button></p><div id="tzi"></div><div id="tzp"></div>'+
  '<h2>'+T('وضعیت (گزارش‌های رسمی)','Status (official reports)')+'</h2>'+
  table([T('شاخص','Metric'),T('مقدار','Value')],[[T('قیمت ابطال / صدور (۱۴۰۵/۰۷/۳۰)','Redemption / issue NAV (1405/07/30)'),'64,235 / 64,580'],[T('ارزش خالص دارایی (میلیارد تومان)','Net assets (billion toman)'),fa(49796157184687/1e10)],[T('بازدهی ماهانه / ۳ ماهه / ۶ ماهه','1m / 3m / 6m return'),'12٪ / 36٪ / 78٪'],[T('بازدهی ۱ ساله صندوق، شاخص','1y return: fund, index'),'110٪، 165٪'],[T('از آغاز: صندوق، شاخص','Since start: fund, index'),'542٪، 530٪']])+
  '<p>'+T('صندوق در یک سال اخیر کمتر از شاخص بازده داده است؛ بخشی از دارایی آن (حدود ۴۶٪ سپرده و اوراق) در رشد بازار سهام شرکت نمی‌کند.','Over the last year the fund returned less than the index; about 46% of its assets (deposits and bonds) do not take part in stock rallies.')+'</p>'+
- '<h2>'+T('ترکیب دارایی (آبان ۱۴۰۵)','Asset mix (Aban 1405)')+'</h2><div style="display:flex;height:14px;border-radius:7px;overflow:hidden">'+cv2.map((v,i)=>'<i style="width:'+v+'%;background:'+col[i]+'"></i>').join('')+'</div>'+
+ '<h2>'+T('ترکیب دارایی (گزارش ','Asset mix (report ')+R.m+')'+'</h2><div style="display:flex;height:14px;border-radius:7px;overflow:hidden">'+cv2.map((v,i)=>'<i style="width:'+v+'%;background:'+col[i]+'"></i>').join('')+'</div>'+
  table([T('نوع','Type'),T('٪','%')],cv2.map((v,i)=>['<span style="color:'+col[i]+'">●</span> '+cn[i],v.toFixed(2)]))+
  '<h2>'+T('این ماه چه کرد؟','What it did this month')+'</h2>'+
  '<p>'+T('سهم جدید: ','New positions: ')+(fresh.length?esc(fresh.join('، ')):'—')+'<br>'+T('کاملاً فروخته شد: ','Fully sold: ')+(gone.length?esc(gone.join('، ')):'—')+'</p>'+
@@ -1151,6 +1152,7 @@ async function tzmCheck(){
   const raw=await history(s.insCode,0),d=adj(raw),L=d.length,t=raw[raw.length-1];
   const ch=(t.pClosing/t.priceYesterday-1)*100,hi=Math.max(...d.slice(-21).map(v=>v.priceMax)),dd=(d[L-1].pClosing/hi-1)*100;
   const a20=avg(raw.slice(-21,-1).map(v=>v.qTotCap||0)),vr=t.qTotTran5J/(avg(raw.slice(-21,-1).map(v=>v.qTotTran5J))||1);
+  tzmPerf(d);
   if(ch<=TZ_CFG.drop)al.push(T('افت قیمت امروز ','Price drop today ')+ch.toFixed(1)+'٪');
   if(dd<=TZ_CFG.dd)al.push(T('قیمت ','Price is ')+dd.toFixed(1)+T('٪ زیر سقف ۲۰ روزه','% below its 20-day high'));
   let line=T('قیمت آخر ','Last price ')+fa(t.pClosing)+' ('+ch.toFixed(1)+'٪)، '+T('حجم ','volume ')+vr.toFixed(1)+'x';
@@ -1165,33 +1167,134 @@ async function tzmCheck(){
   const key=al.join('|');if(key&&key!==tzPrev){try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}}tzPrev=key;
  }catch(e){o.textContent=T('پایش انجام نشد: ','Monitoring failed: ')+e.message}
 }
-let MC=null;
+let MC=null,mexKey=null;
+const numT=v=>Number(String(v).replace(/,/g,''));
+async function macroLive(){
+ const o=$('mcl');if(!o)return;
+ try{
+  const cur=(await web('https://call1.tgju.org/ajax.json?t='+Date.now())).current,ks=Object.keys(cur);
+  mexKey=ks.find(k=>/^mex_usd/.test(k)&&/sell/.test(k))||ks.find(k=>/^mex_usd/.test(k))||mexKey;
+  const rows=[[T('دلار آزاد','Free dollar'),'price_dollar_rl'],[T('دلار مرکز مبادله','Exchange-center dollar'),mexKey]];
+  o.innerHTML=table([T('مورد','Item'),T('قیمت زنده','Live price'),T('تغییر امروز','Today')],rows.map(([n,k])=>{const c=k&&cur[k];return c?[n,fa(numT(c.p)/10)+T(' تومان',' toman'),pf((c.dt==='low'?-1:1)*Math.abs(numT(c.dp)))]:[n,'—','—']}))+
+  (mexKey?'':'<p>'+T('نرخ مرکز مبادله در منبع پیدا نشد. کلیدهای دلاری موجود: ','Exchange-center rate not found. Available dollar keys: ')+esc(ks.filter(k=>/usd|dollar/i.test(k)).join(', '))+'</p>')+'<p>'+new Date().toLocaleTimeString('fa-IR')+' — tgju</p>';
+ }catch(e){o.textContent=T('قیمت زنده دلار دریافت نشد: ','Live dollar unavailable: ')+e.message}
+}
 async function macroChart(n){
  const o=$('mc');if(!o)return;
- o.innerHTML='<h2>'+T('شاخص کل و دلار','TEDPIX and dollar')+'</h2><div>'+[[60,T('۳ ماه','3m')],[120,T('۶ ماه','6m')],[240,T('۱ سال','1y')],[720,T('۳ سال','3y')],[0,T('همه','All')]].map(q=>'<button style="width:auto;padding:4px 12px;margin:2px;'+(q[0]===n?'':'background:#27272a')+'" onclick="macroChart('+q[0]+')">'+q[1]+'</button>').join('')+'</div><div id="mcr">'+T('در حال دریافت...','Loading...')+'</div>';
+ o.innerHTML='<h2>'+T('شاخص کل و دلار','TEDPIX and dollar')+'</h2><div id="mcl">'+T('در حال دریافت...','Loading...')+'</div><div>'+[[60,T('۳ ماه','3m')],[120,T('۶ ماه','6m')],[240,T('۱ سال','1y')],[720,T('۳ سال','3y')],[0,T('همه','All')]].map(q=>'<button style="width:auto;padding:4px 12px;margin:2px;'+(q[0]===n?'':'background:#27272a')+'" onclick="macroChart('+q[0]+')">'+q[1]+'</button>').join('')+'</div><div id="mcr">'+T('در حال دریافت...','Loading...')+'</div>';
+ await macroLive();
  try{
   if(!MC){
-   const idx=(await cached('Index/GetIndexB2History/32097828799138957')).indexB2.slice().sort((a,b)=>a.dEven-b.dEven);
+   const er=[];let idx=[],free=[],bank=[];
    const rate=async key=>{const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/'+key);return r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))})).filter(x=>x.d&&x.v>0).sort((a,b)=>a.d-b.d)};
-   const er=[];let free=[],bank=[];
-   try{free=await rate('price_dollar_rl')}catch(e){er.push(T('دلار آزاد دریافت نشد','Free dollar unavailable'))}
-   for(const k of ['mex_usd_sell','mex_usd_buy']){try{bank=await rate(k);if(bank.length)break}catch(e){}}
-   if(!bank.length)er.push(T('دلار مرکز مبادله دریافت نشد (کلید mex_usd_sell از tgju جواب نداد)','Exchange-center dollar unavailable (tgju key mex_usd_sell returned nothing)'))
+   try{idx=(await cached('Index/GetIndexB2History/32097828799138957')).indexB2.slice().sort((a,b)=>a.dEven-b.dEven).map(v=>({d:v.dEven,v:v.xNivInuClMresIbs}))}catch(e){er.push(T('شاخص کل: ','TEDPIX: ')+e.message)}
+   try{free=await rate('price_dollar_rl')}catch(e){er.push(T('دلار آزاد: ','Free dollar: ')+e.message)}
+   for(const k of [mexKey,'mex_usd_sell','mex_usd_buy'].filter((v,i,a)=>v&&a.indexOf(v)===i)){try{bank=await rate(k);if(bank.length)break}catch(e){er.push(T('مرکز مبادله ('+k+'): ','Exchange center ('+k+'): ')+e.message)}}
    MC={idx,free,bank,er};
   }
-  const d=n?MC.idx.slice(-n):MC.idx,dates=d.map(v=>v.dEven);
+  const base=MC.idx.length?MC.idx:MC.free;
+  if(!base.length)throw new Error(MC.er.join(' | ')||T('داده‌ای نیست','no data'));
+  const d=n?base.slice(-n):base,dates=d.map(v=>v.d);
   const align=l=>{let j=-1;return dates.map(t=>{while(j+1<l.length&&l[j+1].d<=t)j++;return j>=0?l[j].v:null})};
-  const raw=[d.map(v=>v.xNivInuClMresIbs),align(MC.free),align(MC.bank)];
+  const raw=[MC.idx.length?d.map(v=>v.v):dates.map(()=>null),align(MC.free),align(MC.bank)];
   const norm100=a=>{const b=a.find(v=>v!=null);return b?a.map(v=>v==null?null:v/b*100):a.map(()=>null)};
   const cols=['#4ade80','#f87171','#60a5fa'],nm=[T('شاخص کل','TEDPIX'),T('دلار آزاد','Free-market dollar'),T('دلار مرکز مبادله','Exchange-center dollar')];
   $('mcr').innerHTML='<canvas id="mcc" width="600" height="240"></canvas><p>'+nm.map((t,i)=>'<span style="color:'+cols[i]+'">●</span> '+t).join(' &nbsp; ')+'</p>'+
-  table([T('مورد','Item'),T('الان','Now'),T('تغییر در بازه','Change in range')],raw.map((a,i)=>{const f=a.find(v=>v!=null),l=a[a.length-1];return [nm[i],l==null?'—':fa(i?l/10:l)+(i?T(' تومان',' toman'):''),l==null?'—':pf((l/f-1)*100)]}))+
-  '<p>'+T('هر سه خط از عدد ۱۰۰ شروع می‌شوند تا قابل مقایسه باشند. ','All three start at 100 so they can be compared. ')+MC.er.join('، ')+'</p>';
-  lineChart('mcc',norm100(raw[0]).map((v,i)=>v).length?[{v:norm100(raw[0]),c:cols[0],w:3},{v:norm100(raw[1]),c:cols[1]},{v:norm100(raw[2]),c:cols[2],dash:[6,4]}]:[]);
- }catch(e){$('mcr').textContent=T('دریافت نشد: ','Failed: ')+e.message}
+  table([T('مورد','Item'),T('آخرین مقدار در تاریخچه','Last in history'),T('تغییر در بازه','Change in range')],raw.map((a,i)=>{const f=a.find(v=>v!=null),l=a[a.length-1];return [nm[i],l==null?'—':fa(i?l/10:l)+(i?T(' تومان',' toman'):''),l==null?'—':pf((l/f-1)*100)]}))+
+  '<p>'+T('هر سه خط از ۱۰۰ شروع می‌شوند. ','All three start at 100. ')+MC.er.map(esc).join('<br>')+'</p>';
+  lineChart('mcc',[{v:norm100(raw[0]),c:cols[0],w:3},{v:norm100(raw[1]),c:cols[1]},{v:norm100(raw[2]),c:cols[2],dash:[6,4]}]);
+ }catch(e){MC=null;$('mcr').textContent=T('دریافت نشد: ','Failed: ')+e.message}
+}
+async function xlsxRead(buf){
+ const u=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();
+ let e=u.length-22;while(e>0&&dv.getUint32(e,true)!==0x06054b50)e--;
+ if(e<=0)throw new Error('not a zip');
+ const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+ for(let i=0;i<n;i++){
+  const m=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),name=td.decode(u.subarray(p+46,p+46+nl));
+  files[name]={m,cs,lo};p+=46+nl+xl+cl;
+ }
+ const get=async name=>{
+  const f=files[name];if(!f)return null;
+  const o=f.lo,s=o+30+dv.getUint16(o+26,true)+dv.getUint16(o+28,true),d=u.subarray(s,s+f.cs);
+  if(f.m===0)return td.decode(d);
+  const ab=await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+  return td.decode(ab);
+ };
+ return get;
+}
+const xmlDec=t=>t.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+async function xlsxSheets(buf){
+ const get=await xlsxRead(buf);
+ const ss=[...((await get('xl/sharedStrings.xml'))||'').matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>xmlDec([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')));
+ const wb=await get('xl/workbook.xml'),rel=await get('xl/_rels/workbook.xml.rels');
+ const rid={};[...rel.matchAll(/<Relationship\b[^>]*>/g)].forEach(m=>{const i=/Id="([^"]+)"/.exec(m[0]),t=/Target="([^"]+)"/.exec(m[0]);if(i&&t)rid[i[1]]=t[1].replace(/^\/?(xl\/)?/,'')});
+ const out={};
+ for(const m of wb.matchAll(/<sheet\b[^>]*>/g)){
+  const nm=/name="([^"]*)"/.exec(m[0]),r=/r:id="([^"]*)"/.exec(m[0]);if(!nm||!r)continue;
+  const x=await get('xl/'+rid[r[1]]);if(!x)continue;
+  const rows=[];
+  for(const rw of x.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)){
+   const cells=[];
+   for(const c of rw[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+    const t=/t="(\w+)"/.exec(c[1]),v=c[2]?/<v>([\s\S]*?)<\/v>/.exec(c[2]):null;let val=null;
+    if(t&&t[1]==='inlineStr'&&c[2])val=xmlDec([...c[2].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(q=>q[1]).join(''));
+    else if(v)val=t&&t[1]==='s'?ss[+v[1]]:t&&t[1]==='str'?xmlDec(v[1]):(isNaN(+v[1])?v[1]:+v[1]);
+    if(val!==null&&val!=='')cells.push(val);
+   }
+   if(cells.length)rows.push(cells);
+  }
+  out[xmlDec(nm[1])]=rows;
+ }
+ out.__strings=ss;return out;
+}
+async function fundReportParse(buf){
+ const W=await xlsxSheets(buf),N=v=>typeof v==='number'?v:(isNaN(+v)?0:+v);
+ const sh=W['سهام'];if(!sh)throw new Error('sheet "سهام" not found');
+ const s=[];let go=false;
+ for(const c of sh){
+  if(c[0]==='شرکت'){go=true;continue}
+  if(!go||typeof c[0]!=='string'||c.length<13)continue;
+  const nm=c[0].replace(/\u200c/g,' ').trim();if(/^جمع/.test(nm)||nm==='تعداد')continue;
+  const v=c.slice(1,13).map(N);
+  s.push([nm,v[0],v[3],Math.round(v[4]),v[5],Math.round(v[6]),v[7],v[8],Math.round(v[10]),Math.round(v[11]*10000)/100]);
+ }
+ if(!s.length)throw new Error('no stock rows');
+ const tot=(name)=>{const r=(W[name]||[]).find(c=>c[0]==='جمع');return r?N(r[r.length-1])*100:0};
+ const bull=s.filter(r=>/شمش/.test(r[0])).reduce((a,r)=>a+r[9],0),stk=s.filter(r=>!/شمش/.test(r[0])).reduce((a,r)=>a+r[9],0);
+ const comp={stocks:+stk.toFixed(2),bullion:+bull.toFixed(2),funds:+tot('واحدهای صندوق').toFixed(2),bonds:+tot('اوراق').toFixed(2),deposits:+tot('سپرده').toFixed(2)};
+ comp.other=+(100-Object.values(comp).reduce((a,v)=>a+v,0)).toFixed(2);
+ const income=(W['درامدها']||[]).filter(c=>typeof c[0]==='string'&&c[0].startsWith('درآمد حاصل')).map(c=>[c[0],N(c[1])]);
+ const contrib=[];let g2=false;
+ for(const c of W['درامد سهام']||[]){
+  if(c[0]==='سهام'){g2=true;continue}
+  if(g2&&typeof c[0]==='string'&&c.length>=10&&!/^(مبلغ|جمع)/.test(c[0]))contrib.push([c[0].replace(/\u200c/g,' ').trim(),Math.round(N(c[4]))]);
+ }
+ const dg=t=>t.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)),ds=W.__strings.map(t=>/منتهی\s*به\s*(\d{4}\/\d{2}\/\d{2})/.exec(dg(t))).filter(Boolean).map(m=>m[1]).sort();
+ const dm=ds.length?ds[ds.length-1].slice(0,7):((W.__strings.map(t=>/(\d{4}\/\d{2})\/\d{2}/.exec(t)).filter(Boolean).map(m=>m[1]).sort().pop())||'');
+ return {s,comp,income,contrib,m:dm};
 }
 
-huntUI();markets();$('p3').querySelector('h2').insertAdjacentHTML('afterend','<div class="card" id="mc"></div>');macroChart(240);portfolio();tzmRender();tzmCheck();setInterval(tzmCheck,300000);tab(1);showSuggest();ticker();setInterval(ticker,20000);
+const REP=()=>{try{const r=JSON.parse(localStorage.getItem('tzrep'));if(r&&r.s&&r.s.length)return r}catch(e){}return {s:FUNDS0[0].s,comp:TZM.comp,income:TZM.income,contrib:TZM.contrib,m:'1405/08'}};
+async function tzmImport(f){
+ if(!f)return;
+ try{
+  const r=await fundReportParse(await f.arrayBuffer());
+  localStorage.setItem('tzrep',JSON.stringify(r));tzmRender();tzmCheck();
+  const o=$('tzi');if(o)o.textContent=T('گزارش خوانده شد: ','Report loaded: ')+r.m+' — '+r.s.length+T(' ردیف سهم',' stock rows');
+ }catch(e){const o=$('tzi');if(o)o.textContent=T('خواندن فایل نشد: ','Could not read the file: ')+e.message}
+}
+async function tzmPerf(d){
+ const o=$('tzp');if(!o)return;
+ try{
+  const p=d.map(v=>v.pClosing);let ix=null;
+  try{ix=(await cached('Index/GetIndexB2History/32097828799138957')).indexB2.slice().sort((a,b)=>a.dEven-b.dEven).map(v=>v.xNivInuClMresIbs)}catch(e){}
+  const r=(a,k)=>a.length>k+1?(a[a.length-1]/a[a.length-1-k]-1)*100:null;
+  o.innerHTML='<h2>'+T('بازدهی زنده (قیمت بازار)','Live returns (market price)')+'</h2>'+table([T('بازه','Period'),T('صندوق','Fund'),T('شاخص کل','TEDPIX')],[[T('۱ هفته','1 week'),5],[T('۱ ماه','1 month'),20],[T('۳ ماه','3 months'),60],[T('۶ ماه','6 months'),120],[T('۱ سال','1 year'),240]].map(q=>[q[0],pf(r(p,q[1])),ix?pf(r(ix,q[1])):'—']))+'<p>'+T('قیمت بازار صندوق ممکن است با قیمت ابطال (NAV) کمی فرق داشته باشد.','The fund\'s market price can differ slightly from its NAV.')+'</p>';
+ }catch(e){}
+}
+
+huntUI();markets();$('p3').querySelector('h2').insertAdjacentHTML('afterend','<div class="card" id="mc"></div>');macroChart(240);setInterval(macroLive,30000);portfolio();tzmRender();tzmCheck();setInterval(tzmCheck,300000);tab(1);showSuggest();ticker();setInterval(ticker,20000);
 </script>
 </body>
 </html>
