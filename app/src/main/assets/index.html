@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org https://api.tgju.org https://www.tgju.org; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -103,7 +103,19 @@ summary{font-size:16px;padding:6px 0}
 <script>
 const $=id=>document.getElementById(id), wait={};
 let n=0;
-function get(path){return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
+function get(path){
+ return new Promise((ok,no)=>{
+  const id=++n;wait[id]={ok,no};
+  setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);
+  const bridge=()=>{try{if(typeof Android!=='undefined'&&Android.get){Android.get(path,id);return true}}catch(e){}return false};
+  // External sources: try WebView fetch, then fall back to the native bridge.
+  if(/^https?:\/\//i.test(path)){
+   fetch(path,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text()})
+    .then(body=>done(id,body))
+    .catch(e=>{if(wait[id]&&!bridge()){delete wait[id];no(e)}});
+  }else if(!bridge()){delete wait[id];no(new Error('اتصال به سرویس داده برقرار نیست'))}
+ })
+}
 function done(id,body){if(!wait[id])return;try{wait[id].ok(wait[id].raw?body:JSON.parse(body))}catch(e){wait[id].no(e)}delete wait[id]}
 const fail=()=>$('out').textContent='دریافت داده نشد. فیلترشکن را خاموش کنید و دوباره بزنید.';
 const EN=(()=>{try{return localStorage.getItem('lang')==='en'}catch(e){return false}})();
@@ -1148,9 +1160,15 @@ async function tzmCheck(){
  const o=$('tza');if(!o)return;
  const sym=localStorage.getItem('tzsym')||'تضمین',al=[];
  try{
-  const s=(await find(norm(sym))).instrumentSearch.find(v=>norm(v.lVal18AFC)===norm(sym));
-  if(!s)throw new Error(T('نماد پیدا نشد؛ نماد دقیق صندوق را بنویسید','Symbol not found; type the fund\'s exact symbol'));
-  const raw=await history(s.insCode,0),d=adj(raw),L=d.length,t=raw[raw.length-1];
+  const found=(await find(norm(sym))).instrumentSearch||[];
+  const wanted=norm(sym);
+  const s=found.find(v=>norm(v.lVal18AFC||'')===wanted)
+      ||found.find(v=>norm(v.lVal30||'')===wanted)
+      ||found.find(v=>norm(v.lVal18AFC||'').includes(wanted));
+  if(!s)throw new Error(T('نماد پیدا نشد؛ نماد دقیق صندوق را بررسی کنید','Symbol not found; check the exact fund symbol'));
+  const raw=await history(s.insCode,0);
+  if(!raw.length)throw new Error(T('سابقهٔ قیمت صندوق از TSETMC خالی برگشت؛ بعداً دوباره بررسی کنید','TSETMC returned no price history; try again later'));
+  const d=adj(raw),L=d.length,t=raw[raw.length-1];
   const ch=(t.pClosing/t.priceYesterday-1)*100,hi=Math.max(...d.slice(-21).map(v=>v.priceMax)),dd=(d[L-1].pClosing/hi-1)*100;
   const a20=avg(raw.slice(-21,-1).map(v=>v.qTotCap||0)),vr=t.qTotTran5J/(avg(raw.slice(-21,-1).map(v=>v.qTotTran5J))||1);
   tzmPerf(d);tzhShow(t.pClosing,t.priceYesterday);
