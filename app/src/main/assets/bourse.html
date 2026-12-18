@@ -953,9 +953,13 @@ async function hunt(){
   const rank=x=>(x.zone?10:0)+(x.money>0?2:0)+Math.min(x.vol,3)+(x.near?1:0)+(x.broke?1:0);
   cands.sort((a,b)=>rank(b)-rank(a));
   const top=cands.slice(0,60);
+  let fOk=0,fErr='';
   for(let i=0;i<top.length&&!huntStop;i++){
    const x=top[i];st.textContent=T('مرحله ۳، بنیاد: ','Stage 3, fundamentals: ')+(i+1)+' / '+top.length;
-   let f={};try{f=await interim(norm(x.name))}catch(e){}
+   let f={},fe=null;
+   try{f=await interim(norm(x.name))}catch(e){fe=e.message}
+   if(f.ng==null){try{const r=(await facts(x.code,norm(x.name))).r;f={ng:r.ng,rg:r.rg,margin:null,yr:1}}catch(e){fe=fe||e.message}}
+   if(f.ng!=null)fOk++;else if(fe&&!fErr)fErr=fe;
    const eps=Number(x.info.eps?.estimatedEPS)||null,spe=Number(x.info.eps?.sectorPE)||null,pe=eps>0?x.now/eps:null;
    const peers=all.filter(y=>y.sec===x.sec&&y.code!==x.code),is=(v,fn)=>v==null?null:fn(v);
    const mk=(nm,wt,items)=>{const k=items.filter(i=>i[1]!=null);return [nm,wt,k.length?k.filter(i=>i[1]).length/k.length:null,items]};
@@ -970,11 +974,11 @@ async function hunt(){
    const cat=[];if(x.near||x.broke)cat.push('h');if(f.ng>=10)cat.push('g');if(x.back)cat.push('r');
    const why=[T('حجم ','Volume ')+x.vol.toFixed(1)+T(' برابر میانگین ماه','x monthly average'),(x.money>0?T('ورود پول حقیقی ','Retail inflow '):T('خروج پول حقیقی ','Retail outflow '))+Math.abs(x.money).toFixed(1)+T(' میلیارد تومان',' billion toman'),
     x.broke?T('بیش از ۲٪ بالای مقاومت ','More than 2% above resistance ')+fa(x.res):x.near?(x.now<x.res?((1-x.now/x.res)*100).toFixed(1)+T('٪ زیر قله ','% below peak ')+fa(x.res):T('روی قله ','At the peak ')+fa(x.res)):T('برگشت پس از اصلاح','Turning after a correction')];
-   if(f.ng!=null)why.push(T('رشد سود دوره نسبت به پارسال ','Period profit growth vs last year ')+pc(f.ng));
+   if(f.ng!=null)why.push(T('رشد سود دوره نسبت به پارسال ','Period profit growth vs last year ')+pc(f.ng)+(f.yr?T(' (سالانه)',' (annual)'):''));
    x.out={code:x.code,r1w:x.r1w,r1m:x.r1m,r3m:x.r3m,r6m:x.r6m,up:x.up,zone:x.zone,gap:x.gap,peak:x.peak,name:x.name,score:Math.round(have.reduce((a,q)=>a+q[1]*q[2],0)/w*100),cover:w,cat,why,parts,price:x.now,res:x.res,stop:x.now*(1-cfg.stop/100),signal:x.broke&&x.base&&x.vol>=1.5&&x.money>0&&x.power>1};
   }
   const list=top.map(x=>x.out).filter(Boolean).sort((a,b)=>b.score-a.score);
-  save('hunt',{date,list,hz,rk});showHunt();
+  save('hunt',{date,list,hz,rk,fund:{ok:fOk,n:top.length,err:fErr}});showHunt();
   st.textContent=(huntStop?T('متوقف شد؛ نتیجه ناقص است. ','Stopped; results are partial. '):T('تمام شد. ','Done. '))+uni.length+T(' نماد بررسی شد',' symbols scanned')+(fail?'، '+fail+T(' خطا',' errors'):'');
  }catch(e){st.textContent=T('اسکن انجام نشد: ','Scan failed: ')+e.message}
  b.disabled=false;
@@ -982,9 +986,10 @@ async function hunt(){
 function showHunt(){
  const o=read('hunt',null);if(!o)return;
  const card=x=>'<details class="card"><summary>'+(x.signal?'🟢 ':'')+esc(x.name)+' — '+(x.code?'<span class="sc" data-c="'+esc(x.code)+'" onclick="event.preventDefault();event.stopPropagation();scoreBox(this.dataset.c)">'+x.score+' / 100 ⓘ</span>':x.score+' / 100')+(x.zone?' — '+x.gap.toFixed(1)+T('٪ زیر قله','% below peak'):x.up?' — '+(-x.gap).toFixed(1)+T('٪ بالای قله','% above peak'):'')+' ▾'+(x.score>=75&&x.cover>=70?' ⭐':'')+'</summary>'+x.why.map(w=>'<p>• '+esc(w)+'</p>').join('')+table([T('معیار','Criterion'),T('امتیاز','Score')],x.parts.map(q=>[esc(q[0]),q[2]==null?'—':Math.round(q[1]*q[2])+' / '+q[1]]))+((x.zone||x.up)?T('قلهٔ ۵۰ روزه','50-day peak')+': '+fa(x.peak)+'<br>':'')+T('قیمت','Price')+': '+fa(x.price)+' | '+T('حد ضرر','Stop-loss')+': '+fa(x.stop)+'<br>'+T('پوشش داده','Data coverage')+': '+x.cover+'%<br>'+T('بازدهی','Returns')+': '+[[T('۱ هفته','1w'),x.r1w],[T('۱ ماه','1m'),x.r1m],[T('۳ ماه','3m'),x.r3m],[T('۶ ماه','6m'),x.r6m]].map(q=>q[0]+' '+pf(q[1])).join(' | ')+(x.code?'<button data-c="'+esc(x.code)+'" data-n="'+esc(x.name)+'" onclick="openStock(this.dataset.c,this.dataset.n)">'+T('صفحهٔ کامل سهم','Full stock page')+'</button>':'')+'</details>';
- const sec=(title,l)=>'<h2>'+title+'</h2>'+(l.length?l.slice(0,10).map(card).join(''):'<p>'+T('موردی نیست.','None.')+'</p>');
- $('hr').innerHTML='<p>'+T('تاریخ داده: ','Data date: ')+jd(o.date)+'<br>'+T('⭐ بالای ۷۵ امتیاز (فهرست بررسی خرید) | 🟢 شکست معتبر','⭐ above 75 (review list) | 🟢 confirmed breakout')+'</p>'+
-  sec(T('اولویت: ۰ تا ۷٪ زیر قله','Priority: 0–7% below peak'),o.list.filter(x=>x.zone))+sec(T('۰ تا ۳٪ بالای قله','0–3% above peak'),o.list.filter(x=>x.up))+sec(T('۱۰ سهم برتر','Top 10'),o.list)+sec(T('شکارچی','Hunter'),o.list.filter(x=>x.cat.includes('h')))+sec(T('رشد بنیادی','Fundamental growth'),o.list.filter(x=>x.cat.includes('g')))+sec(T('بازگشتی','Reversal'),o.list.filter(x=>x.cat.includes('r')))+'<p>'+T('این چارچوب تحلیلی است و تضمین سود نیست.','This is an analysis framework, not a profit guarantee.')+'</p>';
+ const sec=(title,l,msg)=>'<h2>'+title+'</h2>'+(l.length?l.slice(0,10).map(card).join(''):'<p>'+(msg||T('موردی نیست.','None.'))+'</p>');
+ const fu=o.fund,gmsg=fu?(fu.ok===0?T('داده‌ی سود هیچ سهمی از کدال خوانده نشد'+(fu.err?' ('+esc(fu.err)+')':'')+'؛ فیلترشکن را خاموش کنید و دوباره اسکن بزنید.','No stock\'s profit data could be read from Codal'+(fu.err?' ('+esc(fu.err)+')':'')+'; turn the VPN off and scan again.'):T('داده‌ی سود '+fu.ok+' سهم از '+fu.n+' خوانده شد، ولی هیچ‌کدام رشد حداقل ۱۰٪ نداشتند.',fu.ok+' of '+fu.n+' stocks had profit data, but none grew at least 10%.')):null;
+ $('hr').innerHTML='<p>'+T('تاریخ داده: ','Data date: ')+jd(o.date)+(fu?'<br>'+T('بنیادی خوانده شد: ','Fundamentals read: ')+fu.ok+' / '+fu.n:'')+'<br>'+T('⭐ بالای ۷۵ امتیاز (فهرست بررسی خرید) | 🟢 شکست معتبر','⭐ above 75 (review list) | 🟢 confirmed breakout')+'</p>'+
+  sec(T('اولویت: ۰ تا ۷٪ زیر قله','Priority: 0–7% below peak'),o.list.filter(x=>x.zone))+sec(T('۰ تا ۳٪ بالای قله','0–3% above peak'),o.list.filter(x=>x.up))+sec(T('۱۰ سهم برتر','Top 10'),o.list)+sec(T('شکارچی','Hunter'),o.list.filter(x=>x.cat.includes('h')))+sec(T('رشد بنیادی','Fundamental growth'),o.list.filter(x=>x.cat.includes('g')),gmsg)+sec(T('بازگشتی','Reversal'),o.list.filter(x=>x.cat.includes('r')))+'<p>'+T('این چارچوب تحلیلی است و تضمین سود نیست.','This is an analysis framework, not a profit guarantee.')+'</p>';
 }
 const pf=v=>v==null||!isFinite(v)?'—':'<span dir="ltr" style="color:'+(v>=0?'#4ade80':'#f87171')+'">'+(v>=0?'+':'')+v.toFixed(1)+'٪</span>';
 const cv=id=>'<canvas id="'+id+'" width="600" height="240"></canvas>';
