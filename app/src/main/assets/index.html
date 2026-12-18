@@ -93,6 +93,7 @@ summary{font-size:16px;padding:6px 0}
 <div id="p3" hidden></div>
 <div id="p2" hidden>
 <h2>سرمایه من</h2>
+<div id="tzm"></div>
 <div class="card"><select id="pt"><option value="سهام">سهام</option><option value="صندوق">صندوق</option><option value="طلا">طلا</option><option value="ارز">ارز</option><option value="وجه نقد">وجه نقد</option></select>
 <input id="pn" placeholder="نام یا نماد"><input id="pq" inputmode="decimal" placeholder="تعداد (برای نقد: مبلغ)"><input id="pb" inputmode="decimal" placeholder="قیمت خرید واحد (ریال)"><input id="pc" inputmode="decimal" placeholder="قیمت فعلی واحد (ریال)">
 <button onclick="addAsset()">ثبت دارایی</button><button onclick="refresh()">به‌روزرسانی قیمت سهام و صندوق</button>
@@ -895,8 +896,8 @@ const HZ={s:10,m:20,l:60},RISK={low:{val:5e11,stop:3},mid:{val:2e11,stop:5},high
 let huntStop=false;
 function huntUI(){
  const o=(v,t)=>'<option value="'+v+'">'+t+'</option>';
- $('hunt').innerHTML='<h2>'+T('شکار سهم','Stock hunter')+'</h2><div class="card">'+T('افق معامله','Horizon')+'<select id="hz">'+o('s',T('۳ تا ۷ روز','3–7 days'))+o('m',T('۱ تا ۴ هفته','1–4 weeks'))+o('l',T('۱ تا ۳ ماه','1–3 months'))+'</select>'+T('نوع شکار','Mode')+'<select id="hm">'+o('all',T('همه (ترکیبی)','All'))+o('zone',T('۰ تا ۷٪ زیر قله','0–7% below peak'))+o('up',T('۰ تا ۳٪ بالای قله','0–3% above peak'))+'</select>'+T('ریسک قابل قبول','Risk')+'<select id="rk">'+o('low',T('کم','Low'))+o('mid',T('متوسط','Medium'))+o('high',T('زیاد','High'))+'</select><button id="hb" onclick="hunt()">'+T('اسکن امروز کل بازار','Scan the whole market')+'</button><button onclick="huntStop=true">'+T('توقف','Stop')+'</button><div id="hs"></div><div id="hr"></div></div><div id="fp"></div>';
- const c=read('hzr',['m','mid']);$('hz').value=c[0];$('rk').value=c[1];$('hm').value=c[2]||'all';showHunt();fundsPanel();
+ $('hunt').innerHTML='<h2>'+T('شکار سهم','Stock hunter')+'</h2><div class="card">'+T('افق معامله','Horizon')+'<select id="hz">'+o('s',T('۳ تا ۷ روز','3–7 days'))+o('m',T('۱ تا ۴ هفته','1–4 weeks'))+o('l',T('۱ تا ۳ ماه','1–3 months'))+'</select>'+T('نوع شکار','Mode')+'<select id="hm">'+o('all',T('همه (ترکیبی)','All'))+o('zone',T('۰ تا ۷٪ زیر قله','0–7% below peak'))+o('up',T('۰ تا ۳٪ بالای قله','0–3% above peak'))+'</select>'+T('ریسک قابل قبول','Risk')+'<select id="rk">'+o('low',T('کم','Low'))+o('mid',T('متوسط','Medium'))+o('high',T('زیاد','High'))+'</select><button id="hb" onclick="hunt()">'+T('اسکن امروز کل بازار','Scan the whole market')+'</button><button onclick="huntStop=true">'+T('توقف','Stop')+'</button><div id="hs"></div><div id="hr"></div></div>';
+ const c=read('hzr',['m','mid']);$('hz').value=c[0];$('rk').value=c[1];$('hm').value=c[2]||'all';showHunt();
 }
 // آخرین گزارش میان‌دوره‌ای: ستون دوم همان دوره‌ی سال قبل است
 async function interim(name){
@@ -1038,7 +1039,6 @@ async function openStock(code,name){
   '<h2>'+T('حقیقی و حقوقی (امروز)','Individuals and institutions (today)')+'</h2><div id="cl">'+T('در حال دریافت...','Loading...')+'</div>'+
   '<h2>'+T('بنیادی','Fundamentals')+'</h2><div id="fx">'+T('در حال خواندن کدال...','Reading Codal...')+'</div>'+
   '<h2>'+T('صندوق‌ها و سهامداران عمده','Funds and major holders')+'</h2><div id="fd">'+T('در حال دریافت...','Loading...')+'</div>'+
-  '<h2>'+T('صندوق‌های سرمایه‌گذاری (گزارش ماهانه)','Investment funds (monthly report)')+'</h2><div id="ff">'+T('در حال بررسی...','Checking...')+'</div>'+
   '<p>'+T('این تحلیل توصیه‌ی خرید یا فروش نیست و سودی تضمین نمی‌کند.','This is not buy or sell advice and guarantees no profit.')+'</p>';
   const c120=pr.slice(-120),n=c120.length;
   lineChart('sc1',[{v:c120,c:'#4ade80',w:3},{v:sma(pr,20).slice(-120),c:'#facc15'},{v:sma(pr,50).slice(-120),c:'#f87171'},{v:Array(n).fill(peak),c:'#fff',w:1,dash:[5,5]}]);
@@ -1067,11 +1067,6 @@ async function openStock(code,name){
   '<b>'+T('همهٔ سهامداران عمده','All major holders')+'</b>'+table([T('نام','Name'),'%'],rows.slice(0,10).map(q=>[esc(q.n),q.pc.toFixed(2)]))+
   '<p>'+T('فقط سهامداران بالای ۱٪ و بر پایهٔ پایان روز قبل نمایش داده می‌شود؛ خرید و فروش روزانهٔ همهٔ صندوق‌ها از این منبع در دسترس نیست.','Only holders above 1%, as of the previous close. Daily buying and selling of all funds is not available from this source.')+'</p>';
  }catch(e){$('fd').textContent=T('دریافت نشد: ','Failed: ')+e.message}
- try{
-  let comp='';try{comp=nz((await cached('Instrument/GetInstrumentInfo/'+code)).instrumentInfo.lVal30)}catch(e){}
-  const hit=fundAgg().filter(a=>fundMatch(a,comp,nz(name)));
-  $('ff').innerHTML=hit.length?hit.map(a=>table([T('صندوق','Fund'),T('ماه','Month'),T('تعداد سهم','Shares'),T('تغییر ماه','Month change'),T('خرید / فروش (میلیارد تومان)','Bought / sold (billion toman)'),T('ارزش (میلیارد تومان)','Value (billion toman)'),T('٪ از دارایی صندوق','% of fund')],a.list.map(q=>[esc(q.f),q.m,fa(q.end),'<span dir="ltr" style="color:'+(q.dc>=0?'#4ade80':'#f87171')+'">'+(q.dc>0?'+':'')+fa(q.dc)+'</span>',bt(q.buy)+' / '+bt(q.sell),bt(q.net),q.pct.toFixed(2)]))).join('')+'<p>'+T('نام شرکت در گزارش صندوق با نام سهم مطابقت داده شده و ممکن است در موارد نادر اشتباه باشد.','The fund report\'s company name is matched to this stock and may rarely be wrong.')+'</p>':'<p>'+T('این سهم در صندوق‌های بارگذاری‌شده نیست (',' Not held by the loaded funds (')+allFunds().length+T(' صندوق).',' funds).')+'</p>';
- }catch(e){$('ff').textContent=T('بررسی نشد: ','Failed: ')+e.message}
 }
 
 const GROUPS=[T('تکنیکال: روند و جایگاه قیمت نسبت به قله','Technical: trend and position versus the peak'),T('ورود پول: رفتار خریداران و فروشندگان حقیقی','Money flow: individual buyers and sellers'),T('بنیادی: رشد سود و فروش شرکت','Fundamental: profit and revenue growth'),T('تکنیکال: فعالیت و حجم معاملات','Technical: trading activity and volume'),T('نسبی: وضعیت هم‌صنعت‌ها','Relative: peers in the same industry'),T('بنیادی: ارزش‌گذاری P/E','Fundamental: P/E valuation')];
@@ -1113,8 +1108,90 @@ function fundsPanel(){
  '<p>'+T('خالص خرید یعنی بهای خرید ماه منهای مبلغ فروش ماه. صندوق‌های بررسی‌شده: ','Net buying is the month\'s purchase cost minus sales. Funds included: ')+F.map(f=>esc(f.n)+' ('+f.m+')').join('، ')+'. '+T('هرچه صندوق‌های بیشتری اضافه شود نتیجه نمایندهٔ بازار می‌شود؛ فعلاً فقط همین‌ها در برنامه هست.','The more funds are added, the more representative this is; only these are loaded for now.')+'</p></div>';
 }
 function fundMatch(a,comp,sym){const k=a.k;return k===comp||k===sym||(comp.length>=5&&(k.includes(comp)||comp.includes(k)))}
+const TZM={"comp": {"stocks": 44.56, "bullion": 6.5, "funds": 1.2, "bonds": 4.91, "deposits": 41.5, "other": 1.33}, "income": [["درآمد حاصل از سرمایه گذاری در سهام و حق تقدم سهام", 1329413080854], ["درآمد حاصل از سرمایه گذاری در واحدهای صندوق های سرمایه گذاری", 199555217500], ["درآمد حاصل از سرمایه گذاری در اوراق بهادار با درآمد ثابت", 149189276187], ["درآمد حاصل از سرمایه گذاری در سپرده بانکی و گواهی سپرده", 515764933517]], "contrib": [["داروسازی  اکسیر", 5687127038], ["بیمه البرز", 148811827198], ["گروه مالی مهرگان تامین پارس", 11708292624], ["سرمایه گذاری صندوق بازنشستگی", 164671024606], ["تامین سرمایه کیمیا", 22169588660], ["پخش هجرت", 25293714044], ["صنعتی مینو", 17479970125], ["سرمایه  گذاری  البرز(هلدینگ", 0], ["کربن  ایران", -6952310989], ["مدیریت نیروگاهی ایرانیان مپنا", 50599149654], ["داروپخش  (هلدینگ", 97436172736], ["سرمایه گذاری  صنعت  نفت", 24211388000], ["شرکت ارتباطات سیار ایران", 0], ["ذغال سنگ  نگین  ط بس", 7671498492], ["شرکت بهمن لیزینگ", 22259165202], ["گروه صنعتی سپاهان", 24612027519], ["توسعه معادن وفلزات", -72377062557], ["پالایش نفت اصفهان", -26851759132], ["فولاد مبارکه اصفهان", 92200535969], ["صنایع غذایی رضوی", 129521904200], ["سرمایه گذاری دارویی تامین", 106082681742], ["سرمایه گذاری سیمان تامین", -80605860782], ["کشت و دام قیام اصفهان", 3898992000], ["کشتیرانی جمهوری اسلامی ایران", 128432402734], ["تولید نیروی برق دماوند", 71308534394], ["گروه دارویی سبحان", 0], ["صنعتی  آما", -1515533651], ["گروه مالی صبا تامین", 0], ["بانک خاورمیانه", 0], ["گ.مدیریت ارزش سرمایه ص ب کشوری", 573221975], ["کارخانجات  قند قزوین", 12501113595], ["گروه توسعه مالی مهرآیندگان", -6152074000], ["س.ص.بازنشستگی کارکنان بانکها", 51178197445], ["تامین سرمایه نوین", -13752862200], ["داروسازی شهید قاضی", 0], ["فولاد کاوه جنوب کیش", 2095611211], ["کارخانجات رینگ اسپرت نورنی ریز", -1235872285], ["بانک ملت", -28541232481], ["گروه مالی نماد غدیر(سهامی عام)", -1247280681], ["مدیریت صنعت شوینده ت.ص.بهشهر", 3193764309], ["ح . تامین سرمایه کیمیا", -15045354259], ["مهندسی فکورصنعت تهران", 14024789190], ["نیان باتری خاوران", 0], ["سیم و کابل تبریز", 5843787618], ["ح . مهرمام میهن", 0], ["پتروشیمی شیراز", 117593427895], ["معدنی و صنعتی گهرزمین", -90268936015], ["معدنی وصنعتی چادرملو", -6121373623], ["پتروشیمی پردیس", 105325030410], ["ح . توسعه معادن وفلزات", 0], ["سرمایه گذاری غدیر(هلدینگ", 65170212115], ["صنعت تجارت پردیس آذربایجان", 3510651260], ["صنایع  لاستیکی   سهند", 15743014922], ["حمل ونقل توکا", 86516324395], ["پرداخت الکترونیک پاسارگاد", 0], ["کویر تایر", 62147477259], ["سیمان ساوه", -14881573294], ["پست بانک ایران", 0], ["مولد نیروگاهی تجارت فارس", 6183826640], ["سرمایه گذاری تامین اجتماعی", 0], ["سیمان هگمتان", -102044353203], ["مهرمام میهن", 0], ["بانک سینا", 0], ["سیمان آبیک", -77733453353], ["مجتمع کاشی و سنگ پرسپولیس یزد", 0], ["گروه  صنعتی  بارز", 110809854415], ["سرمایه گذاری  سپه", -16361820267], ["ح. کویر تایر", -6671757945], ["نفت سپاهان", 0], ["بین المللی توسعه ص. معادن غدیر", 2809143422], ["تامین سرمایه بانک ملت", 10216411920], ["تامین سرمایه دماوند", 35468862764], ["تایدواترخاورمیانه", 156219208569], ["پتروشیمی زاگرس", -14860144032], ["جنرال مکانیک", 152489136337], ["ایران یاساتایرورابر", 4608880495], ["گسترش نفت و گاز پارسیان", 187607369471], ["تامین سرمایه کاردان", 8585626614], ["توکاریل", 14554777304], ["بهساز کاشانه تهران", 37381313541], ["شمش طلا", -429730463770], ["شمش نقره", -84042872655]]};
+const TZ_CFG={drop:-2,dd:-5,outShare:.5,power:.7};
+function tzmRender(){
+ const b=$('tzm');if(!b)return;
+ const f=FUNDS0[0],rows=f.s.filter(r=>!/شمش/.test(r[0])),tot=rows.reduce((a,r)=>a+r[8],0);
+ const top=rows.slice().sort((x,y)=>y[8]-x[8]).slice(0,10);
+ const bought=rows.filter(r=>r[6]>r[1]&&r[3]>0).sort((x,y)=>y[3]-x[3]).slice(0,8);
+ const sold=rows.filter(r=>r[6]<r[1]&&r[5]>0).sort((x,y)=>y[5]-x[5]).slice(0,8);
+ const fresh=rows.filter(r=>r[1]===0&&r[6]>0).map(r=>r[0]),gone=rows.filter(r=>r[1]>0&&r[6]===0).map(r=>r[0]);
+ const cs=TZM.contrib.filter(c=>!/شمش/.test(c[0])).sort((x,y)=>y[1]-x[1]);
+ const C=TZM.comp,col=['#14b8a6','#f59e0b','#8b5cf6','#3b82f6','#22c55e','#94a3b8'],cn=[T('سهام','Stocks'),T('شمش','Bullion'),T('صندوق‌ها','Funds'),T('اوراق','Bonds'),T('سپرده','Deposits'),T('سایر','Other')],cv2=[C.stocks,C.bullion,C.funds,C.bonds,C.deposits,C.other];
+ const inc=TZM.income.map(q=>q[1]),it=inc.reduce((a,v)=>a+v,0);
+ const dir=v=>'<span dir="ltr" style="color:'+(v>=0?'#4ade80':'#f87171')+'">'+(v>0?'+':'')+bt(v)+'</span>';
+ b.innerHTML='<div class="card"><h2>'+T('صندوق تضمین اصل سرمایه مفید','Mofid capital-guarantee fund')+'</h2>'+
+ '<div id="tza"></div>'+
+ '<p>'+T('نماد برای پایش قیمت: ','Symbol to monitor: ')+'<input id="tzs" value="'+esc(localStorage.getItem('tzsym')||'تضمین')+'" style="width:110px"> <button onclick="localStorage.setItem(\'tzsym\',$(\'tzs\').value);tzmCheck()">'+T('بررسی الان','Check now')+'</button></p>'+
+ '<p>'+T('هشدار فقط وقتی کار می‌کند که برنامه باز باشد (هر ۵ دقیقه). وقتی بسته است اعلانی نمی‌رسد.','Alerts only run while the app is open (every 5 minutes). Nothing is sent when it is closed.')+'</p>'+
+ '<h2>'+T('وضعیت (گزارش‌های رسمی)','Status (official reports)')+'</h2>'+
+ table([T('شاخص','Metric'),T('مقدار','Value')],[[T('قیمت ابطال / صدور (۱۴۰۵/۰۷/۳۰)','Redemption / issue NAV (1405/07/30)'),'64,235 / 64,580'],[T('ارزش خالص دارایی (میلیارد تومان)','Net assets (billion toman)'),fa(49796157184687/1e10)],[T('بازدهی ماهانه / ۳ ماهه / ۶ ماهه','1m / 3m / 6m return'),'12٪ / 36٪ / 78٪'],[T('بازدهی ۱ ساله صندوق، شاخص','1y return: fund, index'),'110٪، 165٪'],[T('از آغاز: صندوق، شاخص','Since start: fund, index'),'542٪، 530٪']])+
+ '<p>'+T('صندوق در یک سال اخیر کمتر از شاخص بازده داده است؛ بخشی از دارایی آن (حدود ۴۶٪ سپرده و اوراق) در رشد بازار سهام شرکت نمی‌کند.','Over the last year the fund returned less than the index; about 46% of its assets (deposits and bonds) do not take part in stock rallies.')+'</p>'+
+ '<h2>'+T('ترکیب دارایی (آبان ۱۴۰۵)','Asset mix (Aban 1405)')+'</h2><div style="display:flex;height:14px;border-radius:7px;overflow:hidden">'+cv2.map((v,i)=>'<i style="width:'+v+'%;background:'+col[i]+'"></i>').join('')+'</div>'+
+ table([T('نوع','Type'),T('٪','%')],cv2.map((v,i)=>['<span style="color:'+col[i]+'">●</span> '+cn[i],v.toFixed(2)]))+
+ '<h2>'+T('این ماه چه کرد؟','What it did this month')+'</h2>'+
+ '<p>'+T('سهم جدید: ','New positions: ')+(fresh.length?esc(fresh.join('، ')):'—')+'<br>'+T('کاملاً فروخته شد: ','Fully sold: ')+(gone.length?esc(gone.join('، ')):'—')+'</p>'+
+ '<b>'+T('بیشترین خرید','Biggest purchases')+'</b>'+table([T('سهم','Stock'),T('خرید (میلیارد تومان)','Bought')],bought.map(r=>[esc(r[0]),bt(r[3])]))+
+ '<b>'+T('بیشترین فروش','Biggest sales')+'</b>'+table([T('سهم','Stock'),T('فروش (میلیارد تومان)','Sold')],sold.map(r=>[esc(r[0]),bt(r[5])]))+
+ '<h2>'+T('بزرگ‌ترین سهم‌ها','Largest holdings')+'</h2>'+table([T('سهم','Stock'),T('ارزش (میلیارد تومان)','Value'),T('٪ از دارایی','% of assets')],top.map(r=>[esc(r[0]),bt(r[8]),r[9].toFixed(2)]))+'<p>'+T('جمع سهام: ','Stocks total: ')+bt(tot)+T(' میلیارد تومان','  billion toman')+'</p>'+
+ '<h2>'+T('سود و زیان سهم‌ها در ماه','Monthly stock gains and losses')+'</h2>'+
+ '<b>'+T('بیشترین سود','Top gains')+'</b>'+table([T('سهم','Stock'),T('میلیارد تومان','Billion toman')],cs.slice(0,5).map(c=>[esc(c[0]),dir(c[1])]))+
+ '<b>'+T('بیشترین زیان','Top losses')+'</b>'+table([T('سهم','Stock'),T('میلیارد تومان','Billion toman')],cs.slice(-5).reverse().map(c=>[esc(c[0]),dir(c[1])]))+
+ '<p>'+T('درآمد ماه (میلیارد تومان): سهام ','Month income (billion toman): stocks ')+bt(inc[0])+T('، صندوق‌ها ','، funds ')+bt(inc[1])+T('، اوراق ','، bonds ')+bt(inc[2])+T('، سپرده ','، deposits ')+bt(inc[3])+T('. جمع ','. total ')+bt(it)+'</p>'+
+ '<p>'+T('این گزارش ماهانه است و تا پایان ماه قبل را نشان می‌دهد، نه وضعیت امروز. بازدهی گذشته نشانهٔ آینده نیست.','This is a monthly report covering the previous month end, not today. Past returns do not predict the future.')+'</p></div>';
+}
+let tzPrev='';
+async function tzmCheck(){
+ const o=$('tza');if(!o)return;
+ const sym=localStorage.getItem('tzsym')||'تضمین',al=[];
+ try{
+  const s=(await find(norm(sym))).instrumentSearch.find(v=>norm(v.lVal18AFC)===norm(sym));
+  if(!s)throw new Error(T('نماد پیدا نشد؛ نماد دقیق صندوق را بنویسید','Symbol not found; type the fund\'s exact symbol'));
+  const raw=await history(s.insCode,0),d=adj(raw),L=d.length,t=raw[raw.length-1];
+  const ch=(t.pClosing/t.priceYesterday-1)*100,hi=Math.max(...d.slice(-21).map(v=>v.priceMax)),dd=(d[L-1].pClosing/hi-1)*100;
+  const a20=avg(raw.slice(-21,-1).map(v=>v.qTotCap||0)),vr=t.qTotTran5J/(avg(raw.slice(-21,-1).map(v=>v.qTotTran5J))||1);
+  if(ch<=TZ_CFG.drop)al.push(T('افت قیمت امروز ','Price drop today ')+ch.toFixed(1)+'٪');
+  if(dd<=TZ_CFG.dd)al.push(T('قیمت ','Price is ')+dd.toFixed(1)+T('٪ زیر سقف ۲۰ روزه','% below its 20-day high'));
+  let line=T('قیمت آخر ','Last price ')+fa(t.pClosing)+' ('+ch.toFixed(1)+'٪)، '+T('حجم ','volume ')+vr.toFixed(1)+'x';
+  try{
+   const ct=(await cached('ClientType/GetClientType/'+s.insCode+'/1/0')).clientType,out=(ct.sell_I_Volume-ct.buy_I_Volume)*t.pClosing;
+   const pw=ct.buy_CountI&&ct.sell_CountI&&ct.sell_I_Volume&&ct.buy_I_Volume?(ct.buy_I_Volume/ct.buy_CountI)/(ct.sell_I_Volume/ct.sell_CountI):null;
+   if(out>0&&a20&&out/a20>TZ_CFG.outShare)al.push(T('خروج پول حقیقی: ','Individual outflow: ')+bt(out)+T(' میلیارد تومان','  billion toman'));
+   if(pw!=null&&pw<TZ_CFG.power&&vr>=1.5)al.push(T('قدرت خریدار ضعیف ','Weak buyer power ')+pw.toFixed(2)+T(' با حجم بالا',' on high volume'));
+  }catch(e){line+=' — '+T('حقیقی/حقوقی دریافت نشد','individual/institution data unavailable')}
+  const t0=new Date().toLocaleTimeString('fa-IR');
+  o.innerHTML=(al.length?'<div class="card" style="border-right:4px solid #ef4444"><b>⚠ '+T('هشدار','Alert')+'</b><br>'+al.map(esc).join('<br>')+'</div>':'<div class="card" style="border-right:4px solid #22c55e"><b>✔ '+T('هشداری نیست','No alerts')+'</b></div>')+'<p>'+esc(line)+'<br>'+t0+'</p>';
+  const key=al.join('|');if(key&&key!==tzPrev){try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}}tzPrev=key;
+ }catch(e){o.textContent=T('پایش انجام نشد: ','Monitoring failed: ')+e.message}
+}
+let MC=null;
+async function macroChart(n){
+ const o=$('mc');if(!o)return;
+ o.innerHTML='<h2>'+T('شاخص کل و دلار','TEDPIX and dollar')+'</h2><div>'+[[60,T('۳ ماه','3m')],[120,T('۶ ماه','6m')],[240,T('۱ سال','1y')],[720,T('۳ سال','3y')],[0,T('همه','All')]].map(q=>'<button style="width:auto;padding:4px 12px;margin:2px;'+(q[0]===n?'':'background:#27272a')+'" onclick="macroChart('+q[0]+')">'+q[1]+'</button>').join('')+'</div><div id="mcr">'+T('در حال دریافت...','Loading...')+'</div>';
+ try{
+  if(!MC){
+   const idx=(await cached('Index/GetIndexB2History/32097828799138957')).indexB2.slice().sort((a,b)=>a.dEven-b.dEven);
+   const rate=async key=>{const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/'+key);return r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))})).filter(x=>x.d&&x.v>0).sort((a,b)=>a.d-b.d)};
+   const er=[];let free=[],bank=[];
+   try{free=await rate('price_dollar_rl')}catch(e){er.push(T('دلار آزاد دریافت نشد','Free dollar unavailable'))}
+   for(const k of ['mex_usd_sell','mex_usd_buy']){try{bank=await rate(k);if(bank.length)break}catch(e){}}
+   if(!bank.length)er.push(T('دلار مرکز مبادله دریافت نشد (کلید mex_usd_sell از tgju جواب نداد)','Exchange-center dollar unavailable (tgju key mex_usd_sell returned nothing)'))
+   MC={idx,free,bank,er};
+  }
+  const d=n?MC.idx.slice(-n):MC.idx,dates=d.map(v=>v.dEven);
+  const align=l=>{let j=-1;return dates.map(t=>{while(j+1<l.length&&l[j+1].d<=t)j++;return j>=0?l[j].v:null})};
+  const raw=[d.map(v=>v.xNivInuClMresIbs),align(MC.free),align(MC.bank)];
+  const norm100=a=>{const b=a.find(v=>v!=null);return b?a.map(v=>v==null?null:v/b*100):a.map(()=>null)};
+  const cols=['#4ade80','#f87171','#60a5fa'],nm=[T('شاخص کل','TEDPIX'),T('دلار آزاد','Free-market dollar'),T('دلار مرکز مبادله','Exchange-center dollar')];
+  $('mcr').innerHTML='<canvas id="mcc" width="600" height="240"></canvas><p>'+nm.map((t,i)=>'<span style="color:'+cols[i]+'">●</span> '+t).join(' &nbsp; ')+'</p>'+
+  table([T('مورد','Item'),T('الان','Now'),T('تغییر در بازه','Change in range')],raw.map((a,i)=>{const f=a.find(v=>v!=null),l=a[a.length-1];return [nm[i],l==null?'—':fa(i?l/10:l)+(i?T(' تومان',' toman'):''),l==null?'—':pf((l/f-1)*100)]}))+
+  '<p>'+T('هر سه خط از عدد ۱۰۰ شروع می‌شوند تا قابل مقایسه باشند. ','All three start at 100 so they can be compared. ')+MC.er.join('، ')+'</p>';
+  lineChart('mcc',norm100(raw[0]).map((v,i)=>v).length?[{v:norm100(raw[0]),c:cols[0],w:3},{v:norm100(raw[1]),c:cols[1]},{v:norm100(raw[2]),c:cols[2],dash:[6,4]}]:[]);
+ }catch(e){$('mcr').textContent=T('دریافت نشد: ','Failed: ')+e.message}
+}
 
-huntUI();markets();portfolio();tab(1);showSuggest();ticker();setInterval(ticker,20000);
+huntUI();markets();$('p3').querySelector('h2').insertAdjacentHTML('afterend','<div class="card" id="mc"></div>');macroChart(240);portfolio();tzmRender();tzmCheck();setInterval(tzmCheck,300000);tab(1);showSuggest();ticker();setInterval(ticker,20000);
 </script>
 </body>
 </html>
