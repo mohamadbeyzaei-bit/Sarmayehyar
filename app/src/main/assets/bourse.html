@@ -1123,6 +1123,7 @@ function tzmRender(){
  const dir=v=>'<span dir="ltr" style="color:'+(v>=0?'#4ade80':'#f87171')+'">'+(v>0?'+':'')+bt(v)+'</span>';
  b.innerHTML='<div class="card"><h2>'+T('صندوق تضمین اصل سرمایه مفید','Mofid capital-guarantee fund')+'</h2>'+
  '<div id="tza"></div>'+
+ '<h2>'+T('دارایی من در صندوق','My holding in the fund')+'</h2><p>'+T('تعداد واحد ','Units ')+'<input id="tzu" value="'+HOLD().u+'" style="width:110px"> '+T('هزینهٔ کل خرید (ریال) ','Total cost (rial) ')+'<input id="tzc" value="'+HOLD().c+'" style="width:150px"> <button onclick="tzhSave()">'+T('ثبت','Save')+'</button></p><div id="tzh"></div>'+
  '<p>'+T('نماد برای پایش قیمت: ','Symbol to monitor: ')+'<input id="tzs" value="'+esc(localStorage.getItem('tzsym')||'تضمین')+'" style="width:110px"> <button onclick="localStorage.setItem(\'tzsym\',$(\'tzs\').value);tzmCheck()">'+T('بررسی الان','Check now')+'</button></p>'+
  '<p>'+T('هشدار فقط وقتی کار می‌کند که برنامه باز باشد (هر ۵ دقیقه). وقتی بسته است اعلانی نمی‌رسد.','Alerts only run while the app is open (every 5 minutes). Nothing is sent when it is closed.')+'</p>'+
  '<p>'+T('به‌روزرسانی گزارش ماهانه: فایل اکسل «صورت وضعیت پرتفوی» صندوق را از کدال انتخاب کنید.','Update the monthly report: pick the fund\'s portfolio-statement xlsx from Codal.')+'<br><input type="file" accept=".xlsx" onchange="tzmImport(this.files[0])"> <button onclick="localStorage.removeItem(\'tzrep\');tzmRender();tzmCheck()">'+T('گزارش پیش‌فرض','Default report')+'</button></p><div id="tzi"></div><div id="tzp"></div>'+
@@ -1152,7 +1153,7 @@ async function tzmCheck(){
   const raw=await history(s.insCode,0),d=adj(raw),L=d.length,t=raw[raw.length-1];
   const ch=(t.pClosing/t.priceYesterday-1)*100,hi=Math.max(...d.slice(-21).map(v=>v.priceMax)),dd=(d[L-1].pClosing/hi-1)*100;
   const a20=avg(raw.slice(-21,-1).map(v=>v.qTotCap||0)),vr=t.qTotTran5J/(avg(raw.slice(-21,-1).map(v=>v.qTotTran5J))||1);
-  tzmPerf(d);
+  tzmPerf(d);tzhShow(t.pClosing,t.priceYesterday);
   if(ch<=TZ_CFG.drop)al.push(T('افت قیمت امروز ','Price drop today ')+ch.toFixed(1)+'٪');
   if(dd<=TZ_CFG.dd)al.push(T('قیمت ','Price is ')+dd.toFixed(1)+T('٪ زیر سقف ۲۰ روزه','% below its 20-day high'));
   let line=T('قیمت آخر ','Last price ')+fa(t.pClosing)+' ('+ch.toFixed(1)+'٪)، '+T('حجم ','volume ')+vr.toFixed(1)+'x';
@@ -1169,15 +1170,24 @@ async function tzmCheck(){
 }
 let MC=null,mexKey=null;
 const numT=v=>Number(String(v).replace(/,/g,''));
+const stripT=h=>String(h).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ');
+async function tgjuHist(key){const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/'+key);return r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))})).filter(x=>x.d&&x.v>0).sort((a,b)=>a.d-b.d)}
 async function macroLive(){
  const o=$('mcl');if(!o)return;
+ const rows=[],notes=[];
+ let free=null;
  try{
-  const cur=(await web('https://call1.tgju.org/ajax.json?t='+Date.now())).current,ks=Object.keys(cur);
-  mexKey=ks.find(k=>/^mex_usd/.test(k)&&/sell/.test(k))||ks.find(k=>/^mex_usd/.test(k))||mexKey;
-  const rows=[[T('دلار آزاد','Free dollar'),'price_dollar_rl'],[T('دلار مرکز مبادله','Exchange-center dollar'),mexKey]];
-  o.innerHTML=table([T('مورد','Item'),T('قیمت زنده','Live price'),T('تغییر امروز','Today')],rows.map(([n,k])=>{const c=k&&cur[k];return c?[n,fa(numT(c.p)/10)+T(' تومان',' toman'),pf((c.dt==='low'?-1:1)*Math.abs(numT(c.dp)))]:[n,'—','—']}))+
-  (mexKey?'':'<p>'+T('نرخ مرکز مبادله در منبع پیدا نشد. کلیدهای دلاری موجود: ','Exchange-center rate not found. Available dollar keys: ')+esc(ks.filter(k=>/usd|dollar/i.test(k)).join(', '))+'</p>')+'<p>'+new Date().toLocaleTimeString('fa-IR')+' — tgju</p>';
- }catch(e){o.textContent=T('قیمت زنده دلار دریافت نشد: ','Live dollar unavailable: ')+e.message}
+  const h=stripT(await getRaw('https://www.tgju.org/profile/price_dollar_rl'));
+  const m=/نرخ فعلی[\s:*]*([\d,]{5,})/.exec(h),t=/زمان ثبت آخرین نرخ[\s:*|]*(\S+\s\S+)/.exec(h),hi=/بالاترین قیمت روز[\s:*|]*([\d,]{5,})/.exec(h),lo=/پایین ترین قیمت روز[\s:*|]*([\d,]{5,})/.exec(h);
+  if(m)free=[numT(m[1]),(t?T('آخرین ثبت ','Last record ')+t[1]:'')+(hi&&lo?' — '+T('بالا ','high ')+fa(numT(hi[1])/10)+T(' پایین ',' low ')+fa(numT(lo[1])/10):'')];
+ }catch(e){notes.push(T('صفحهٔ tgju: ','tgju page: ')+e.message)}
+ if(!free){try{const c=(await web('https://call1.tgju.org/ajax.json?t='+Date.now())).current.price_dollar_rl;free=[numT(c.p),T('زنده','live')]}catch(e){notes.push(T('ajax: ','ajax: ')+e.message)}}
+ if(!free){try{const l=await tgjuHist('price_dollar_rl'),x=l[l.length-1];free=[x.v,T('تاریخچه، ','history, ')+jd(x.d)]}catch(e){notes.push(e.message)}}
+ rows.push([T('دلار آزاد','Free dollar'),free?fa(free[0]/10)+T(' تومان',' toman'):'—',free?free[1]:'—']);
+ let ex=null;
+ for(const k of ['ice_transfer_usd_sell','ice_transfer_usd_buy']){try{const l=await tgjuHist(k),x=l[l.length-1];if(x){ex=[x.v,T('حواله، آخرین ثبت ','transfer, last record ')+jd(x.d)];break}}catch(e){notes.push(k+': '+e.message)}}
+ rows.push([T('دلار مرکز مبادله','Exchange-center dollar'),ex?fa(ex[0]/10)+T(' تومان',' toman'):'—',ex?ex[1]:'—']);
+ o.innerHTML=table([T('مورد','Item'),T('قیمت','Price'),T('توضیح','Details')],rows)+'<p>'+new Date().toLocaleTimeString('fa-IR')+' — tgju'+(notes.length?'<br>'+notes.map(esc).join('<br>'):'')+'</p>';
 }
 async function macroChart(n){
  const o=$('mc');if(!o)return;
@@ -1189,7 +1199,7 @@ async function macroChart(n){
    const rate=async key=>{const r=await get('https://api.tgju.org/v1/market/indicator/summary-table-data/'+key);return r.data.map(x=>({d:Number(String(x[6]).replace(/\D/g,'')),v:Number(String(x[3]).replace(/,/g,''))})).filter(x=>x.d&&x.v>0).sort((a,b)=>a.d-b.d)};
    try{idx=(await cached('Index/GetIndexB2History/32097828799138957')).indexB2.slice().sort((a,b)=>a.dEven-b.dEven).map(v=>({d:v.dEven,v:v.xNivInuClMresIbs}))}catch(e){er.push(T('شاخص کل: ','TEDPIX: ')+e.message)}
    try{free=await rate('price_dollar_rl')}catch(e){er.push(T('دلار آزاد: ','Free dollar: ')+e.message)}
-   for(const k of [mexKey,'mex_usd_sell','mex_usd_buy'].filter((v,i,a)=>v&&a.indexOf(v)===i)){try{bank=await rate(k);if(bank.length)break}catch(e){er.push(T('مرکز مبادله ('+k+'): ','Exchange center ('+k+'): ')+e.message)}}
+   for(const k of ['ice_transfer_usd_sell','ice_transfer_usd_buy']){try{bank=await rate(k);if(bank.length)break}catch(e){er.push(T('مرکز مبادله ('+k+'): ','Exchange center ('+k+'): ')+e.message)}}
    MC={idx,free,bank,er};
   }
   const base=MC.idx.length?MC.idx:MC.free;
@@ -1292,6 +1302,19 @@ async function tzmPerf(d){
   const r=(a,k)=>a.length>k+1?(a[a.length-1]/a[a.length-1-k]-1)*100:null;
   o.innerHTML='<h2>'+T('بازدهی زنده (قیمت بازار)','Live returns (market price)')+'</h2>'+table([T('بازه','Period'),T('صندوق','Fund'),T('شاخص کل','TEDPIX')],[[T('۱ هفته','1 week'),5],[T('۱ ماه','1 month'),20],[T('۳ ماه','3 months'),60],[T('۶ ماه','6 months'),120],[T('۱ سال','1 year'),240]].map(q=>[q[0],pf(r(p,q[1])),ix?pf(r(ix,q[1])):'—']))+'<p>'+T('قیمت بازار صندوق ممکن است با قیمت ابطال (NAV) کمی فرق داشته باشد.','The fund\'s market price can differ slightly from its NAV.')+'</p>';
  }catch(e){}
+}
+
+const HOLD=()=>{try{const h=JSON.parse(localStorage.getItem('tzh'));if(h&&h.u>0)return h}catch(e){}return {u:13126,c:999904642}};
+function tzhSave(){
+ const n=v=>Number(en(v).replace(/[,٬\s]/g,''));
+ const u=n($('tzu').value),c=n($('tzc').value);
+ if(!(u>0)||!(c>=0))return alert(T('عدد معتبر وارد کنید','Enter valid numbers'));
+ localStorage.setItem('tzh',JSON.stringify({u,c}));tzmCheck();
+}
+function tzhShow(price,prev){
+ const o=$('tzh');if(!o)return;
+ const h=HOLD(),val=h.u*price,pl=val-h.c,day=h.u*(price-prev);
+ o.innerHTML=table([T('مورد','Item'),T('مقدار','Value')],[[T('ارزش با قیمت بازار (ریال)','Value at market price (rial)'),fa(val)],[T('سود و زیان کل (ریال)','Total profit/loss (rial)'),fa(pl)+' ('+pf(h.c?pl/h.c*100:null)+')'],[T('تغییر امروز (ریال)','Change today (rial)'),fa(day)+' ('+pf((price/prev-1)*100)+')'],[T('میانگین قیمت خرید شما','Your average buy price'),fa(h.c/h.u)]])+'<p>'+T('مقادیر پیش‌فرض از اپ مفید (۲۴ آذر): قیمت ۷۸٬۳۶۰ ریال، ارزش ۱٬۰۲۳٬۷۲۲٬۹۹۲ ریال، سود ۲۳٬۸۱۸٬۳۵۰ ریال. قیمت بازار با قیمت ابطال اپ مفید فرق کوچکی دارد.','Defaults come from the Mofid app (24 Azar): price 78,360, value 1,023,722,992, profit 23,818,350 rial. The market price differs slightly from the app\'s redemption price.')+'</p>';
 }
 
 huntUI();markets();$('p3').querySelector('h2').insertAdjacentHTML('afterend','<div class="card" id="mc"></div>');macroChart(240);setInterval(macroLive,30000);portfolio();tzmRender();tzmCheck();setInterval(tzmCheck,300000);tab(1);showSuggest();ticker();setInterval(ticker,20000);
