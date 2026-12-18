@@ -1037,6 +1037,7 @@ async function openStock(code,name){
   '<b>'+T('میانگین حجم ماهانه','Monthly average volume')+'</b>'+cv('sc3')+'<p>'+ms.map(m=>m[0]%100).join('، ')+' — '+T('ماه‌های میلادی، قدیم به جدید','Gregorian months, oldest to newest')+'</p>'+
   '<h2>'+T('حقیقی و حقوقی (امروز)','Individuals and institutions (today)')+'</h2><div id="cl">'+T('در حال دریافت...','Loading...')+'</div>'+
   '<h2>'+T('بنیادی','Fundamentals')+'</h2><div id="fx">'+T('در حال خواندن کدال...','Reading Codal...')+'</div>'+
+  '<h2>'+T('صندوق‌ها و سهامداران عمده','Funds and major holders')+'</h2><div id="fd">'+T('در حال دریافت...','Loading...')+'</div>'+
   '<p>'+T('این تحلیل توصیه‌ی خرید یا فروش نیست و سودی تضمین نمی‌کند.','This is not buy or sell advice and guarantees no profit.')+'</p>';
   const c120=pr.slice(-120),n=c120.length;
   lineChart('sc1',[{v:c120,c:'#4ade80',w:3},{v:sma(pr,20).slice(-120),c:'#facc15'},{v:sma(pr,50).slice(-120),c:'#f87171'},{v:Array(n).fill(peak),c:'#fff',w:1,dash:[5,5]}]);
@@ -1054,6 +1055,17 @@ async function openStock(code,name){
   const {o,price:pc0,r}=await facts(code,name);
   $('fx').innerHTML='<b>'+T('سال مالی ','Fiscal year ')+o.year+'</b>'+table([T('شاخص','Metric'),T('مقدار','Value')],[['P/E',N(r.pe)],['P/B',N(r.pb)],['P/S',N(r.ps)],[T('رشد سود خالص','Net profit growth'),pc(r.ng)],[T('رشد فروش','Revenue growth'),pc(r.rg)],[T('حاشیه سود ناخالص','Gross margin'),P(r.gm)],[T('حاشیه سود خالص','Net margin'),P(r.nm)],['ROE',P(r.roe)],[T('بدهی به دارایی','Debt / assets'),P(r.lev)],[T('نسبت جاری','Current ratio'),N(r.cur)],[T('امتیاز پیوتروسکی','Piotroski'),r.F+' / '+r.known],[T('عدد گراهام (ریال)','Graham number'),r.graham?fa(r.graham):'—']])+'<p>'+T('با تورم بالا، رشد ریالی لزوماً رشد واقعی نیست.','With high inflation, growth in rials is not necessarily real growth.')+'</p>';
  }catch(e){$('fx').textContent=T('تحلیل بنیادی انجام نشد: ','Fundamentals failed: ')+e.message}
+ try{
+  const r=await cached('Shareholder/GetInstrumentShareHolderLast/'+code);
+  const arr=Object.values(r).find(Array.isArray);
+  if(!arr||!arr.length)throw new Error(T('فهرستی برنگشت','no list returned'));
+  const key=(o,re)=>Object.keys(o).find(k=>re.test(k));
+  const rows=arr.map(o=>({n:String(o[key(o,/name/i)]||''),sh:Number(o[key(o,/numberofshares|share$/i)])||0,pc:Number(o[key(o,/^perofshares|percent/i)])||0,ch:Number(o[key(o,/^change$|changeamount/i)])||0})).sort((a,b)=>b.pc-a.pc);
+  const fund=rows.filter(q=>/صندوق|ETF/i.test(q.n)),tot=fund.reduce((a,q)=>a+q.pc,0);
+  $('fd').innerHTML=(fund.length?table([T('صندوق','Fund'),T('درصد سهم','Share %'),T('تعداد سهم','Shares'),T('تغییر نسبت به قبل','Change')],fund.map(q=>[esc(q.n),q.pc.toFixed(2),fa(q.sh),q.ch?'<span dir="ltr" style="color:'+(q.ch>0?'#4ade80':'#f87171')+'">'+(q.ch>0?'+':'')+fa(q.ch)+'</span>':'—']))+'<p>'+T('مجموع صندوق‌های بالای ۱٪: ','Total of funds above 1%: ')+tot.toFixed(2)+'٪</p>':'<p>'+T('هیچ صندوقی جزو سهامداران بالای ۱٪ نیست.','No fund is among the holders above 1%.')+'</p>')+
+  '<b>'+T('همهٔ سهامداران عمده','All major holders')+'</b>'+table([T('نام','Name'),'%'],rows.slice(0,10).map(q=>[esc(q.n),q.pc.toFixed(2)]))+
+  '<p>'+T('فقط سهامداران بالای ۱٪ و بر پایهٔ پایان روز قبل نمایش داده می‌شود؛ خرید و فروش روزانهٔ همهٔ صندوق‌ها از این منبع در دسترس نیست.','Only holders above 1%, as of the previous close. Daily buying and selling of all funds is not available from this source.')+'</p>';
+ }catch(e){$('fd').textContent=T('دریافت نشد: ','Failed: ')+e.message}
 }
 
 const GROUPS=[T('تکنیکال: روند و جایگاه قیمت نسبت به قله','Technical: trend and position versus the peak'),T('ورود پول: رفتار خریداران و فروشندگان حقیقی','Money flow: individual buyers and sellers'),T('بنیادی: رشد سود و فروش شرکت','Fundamental: profit and revenue growth'),T('تکنیکال: فعالیت و حجم معاملات','Technical: trading activity and volume'),T('نسبی: وضعیت هم‌صنعت‌ها','Relative: peers in the same industry'),T('بنیادی: ارزش‌گذاری P/E','Fundamental: P/E valuation')];
