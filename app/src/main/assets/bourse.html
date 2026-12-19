@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org https://api.tgju.org https://www.tgju.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org https://api.tgju.org https://www.tgju.org https://tazmin.mofidfund.com https://rahavard365.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -430,7 +430,7 @@ async function canslim(names,target='cs'){
  $(target).appendChild(note);
  return out;
 }
-function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com|moj3\.ir)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
+function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com|moj3\.ir|mofidfund\.com|rahavard365\.com)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
 const en=t=>String(t).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/ي/g,'ی').replace(/ك/g,'ک');
 
 function period(title){
@@ -938,9 +938,11 @@ async function hunt(){
  save('hzr',[hz,rk,hm]);b.disabled=true;huntStop=false;
  try{
   st.textContent=T('دریافت فهرست بازار...','Getting the market list...');
-  const r=await get('ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4&showTraded=true&withBestLimits=false');
-  const uni=r.marketwatch.filter(x=>x.lva&&!/[0-9۰-۹]$/.test(x.lva)).sort((a,b)=>(b.qtc||0)-(a.qtc||0));
-  const all=[];let n=0,fail=0;
+  const mwUrl=t=>'ClosingPrice/GetMarketWatch?market=0&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4&showTraded='+t+'&withBestLimits=false';
+  const pick=r=>(r.marketwatch||[]).filter(x=>x.lva&&!/[0-9۰-۹]$/.test(x.lva)).sort((a,b)=>(b.qtc||0)-(a.qtc||0));
+  let uni=pick(await get(mwUrl('true')));
+  if(!uni.length)uni=pick(await get(mwUrl('false')));
+  const all=[];let n=0,fail=0,firstErr='';
   await pool(uni,async x=>{
    try{
     const d=adj(await history(x.insCode,100));
@@ -948,10 +950,10 @@ async function hunt(){
      const t=d[d.length-1],info=(await cached('Instrument/GetInstrumentInfo/'+x.insCode)).instrumentInfo;
      all.push({code:x.insCode,name:x.lva,date:t.dEven,value:t.qTotCap,info,sec:info.sector?.cSecVal,up:t.pClosing>d[d.length-21].pClosing,...setup(d,HZ[hz])});
     }
-   }catch(e){fail++}
+   }catch(e){fail++;firstErr=firstErr||e.message}
    st.textContent=T('مرحله ۱: ','Stage 1: ')+(++n)+' / '+uni.length;
   },()=>huntStop);
-  if(!all.length)throw new Error(T('داده‌ای دریافت نشد','No data received'));
+  if(!all.length)throw new Error(uni.length?T('داده‌ای دریافت نشد: '+fail+' از '+uni.length+' نماد خطا داد. نمونه خطا: '+firstErr,'No data: '+fail+' of '+uni.length+' symbols failed. Sample error: '+firstErr):T('فهرست بازار خالی بود؛ احتمالاً بازار بسته است یا سرور بورس جواب نداد.','The market list was empty; the market may be closed or the exchange server did not answer.'));
   const date=Math.max(...all.map(x=>x.date));
   const pre=all.filter(x=>x.date===date&&!(x.value<cfg.val)&&!(rk==='low'&&x.R>70)&&(hm==='zone'?x.zone:hm==='up'?x.up:(x.near||x.back||x.zone)));
   const cands=[];n=0;
@@ -1134,7 +1136,7 @@ function tzmRender(){
  const inc=R.income.map(q=>q[1]),it=inc.reduce((a,v)=>a+v,0);
  const dir=v=>'<span dir="ltr" style="color:'+(v>=0?'#4ade80':'#f87171')+'">'+(v>0?'+':'')+bt(v)+'</span>';
  b.innerHTML='<div class="card"><h2>'+T('صندوق تضمین اصل سرمایه مفید','Mofid capital-guarantee fund')+'</h2>'+
- '<div id="tza"></div>'+
+ '<div id="tza"></div><div id="tzs2"></div>'+
  '<h2>'+T('دارایی من در صندوق','My holding in the fund')+'</h2><p>'+T('تعداد واحد ','Units ')+'<input id="tzu" value="'+HOLD().u+'" style="width:110px"> '+T('هزینهٔ کل خرید (ریال) ','Total cost (rial) ')+'<input id="tzc" value="'+HOLD().c+'" style="width:150px"> <button onclick="tzhSave()">'+T('ثبت','Save')+'</button></p><div id="tzh"></div>'+
  '<p>'+T('نماد برای پایش قیمت: ','Symbol to monitor: ')+'<input id="tzs" value="'+esc(localStorage.getItem('tzsym')||'تضمین')+'" style="width:110px"> <button onclick="localStorage.setItem(\'tzsym\',$(\'tzs\').value);tzmCheck()">'+T('بررسی الان','Check now')+'</button></p>'+
  '<p>'+T('هشدار فقط وقتی کار می‌کند که برنامه باز باشد (هر ۵ دقیقه). وقتی بسته است اعلانی نمی‌رسد.','Alerts only run while the app is open (every 5 minutes). Nothing is sent when it is closed.')+'</p>'+
@@ -1158,6 +1160,7 @@ function tzmRender(){
 let tzPrev='';
 async function tzmCheck(){
  const o=$('tza');if(!o)return;
+ tzmSiteShow();
  const sym=localStorage.getItem('tzsym')||'تضمین',al=[];
  try{
   const found=(await find(norm(sym))).instrumentSearch||[];
@@ -1331,8 +1334,30 @@ function tzhSave(){
 }
 function tzhShow(price,prev){
  const o=$('tzh');if(!o)return;
- const h=HOLD(),val=h.u*price,pl=val-h.c,day=h.u*(price-prev);
- o.innerHTML=table([T('مورد','Item'),T('مقدار','Value')],[[T('ارزش با قیمت بازار (ریال)','Value at market price (rial)'),fa(val)],[T('سود و زیان کل (ریال)','Total profit/loss (rial)'),fa(pl)+' ('+pf(h.c?pl/h.c*100:null)+')'],[T('تغییر امروز (ریال)','Change today (rial)'),fa(day)+' ('+pf((price/prev-1)*100)+')'],[T('میانگین قیمت خرید شما','Your average buy price'),fa(h.c/h.u)]])+'<p>'+T('مقادیر پیش‌فرض از اپ مفید (۲۴ آذر): قیمت ۷۸٬۳۶۰ ریال، ارزش ۱٬۰۲۳٬۷۲۲٬۹۹۲ ریال، سود ۲۳٬۸۱۸٬۳۵۰ ریال. قیمت بازار با قیمت ابطال اپ مفید فرق کوچکی دارد.','Defaults come from the Mofid app (24 Azar): price 78,360, value 1,023,722,992, profit 23,818,350 rial. The market price differs slightly from the app\'s redemption price.')+'</p>';
+ tzhShow.last=[price,prev];const h=HOLD(),unit=tzNav||price,val=h.u*unit,pl=val-h.c,day=h.u*(price-prev);
+ o.innerHTML=table([T('مورد','Item'),T('مقدار','Value')],[[tzNav?T('ارزش با قیمت ابطال سایت (ریال)','Value at the site\'s redemption price (rial)'):T('ارزش با قیمت بازار (ریال)','Value at market price (rial)'),fa(val)],[T('سود و زیان کل (ریال)','Total profit/loss (rial)'),fa(pl)+' ('+pf(h.c?pl/h.c*100:null)+')'],[T('تغییر امروز (ریال)','Change today (rial)'),fa(day)+' ('+pf((price/prev-1)*100)+')'],[T('میانگین قیمت خرید شما','Your average buy price'),fa(h.c/h.u)]])+'<p>'+T('مقادیر پیش‌فرض از اپ مفید (۲۴ آذر): قیمت ۷۸٬۳۶۰ ریال، ارزش ۱٬۰۲۳٬۷۲۲٬۹۹۲ ریال، سود ۲۳٬۸۱۸٬۳۵۰ ریال. قیمت بازار با قیمت ابطال اپ مفید فرق کوچکی دارد.','Defaults come from the Mofid app (24 Azar): price 78,360, value 1,023,722,992, profit 23,818,350 rial. The market price differs slightly from the app\'s redemption price.')+'</p>';
+}
+
+let tzNav=null;
+async function pageText(url){
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),10000),r=await fetch(url,{signal:c.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);return await r.text()}
+ catch(e){return await getRaw(url)}
+}
+async function tzmSiteShow(){
+ const o=$('tzs2');if(!o)return;
+ const diag=[],dg=t=>t.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٬،]/g,',');
+ for(const [name,url] of [[T('سایت مفید','Mofid site'),'https://tazmin.mofidfund.com/'],['Rahavard365','https://rahavard365.com/asset/21193']]){
+  try{
+   const h=dg(stripT(await pageText(url))),f=k=>{const m=new RegExp(k+'[^\\d]{0,60}([\\d,]{4,})').exec(h);return m?numT(m[1]):null};
+   const red=f('ابطال'),iss=f('صدور'),nav=f('ارزش\\s*خالص\\s*دارایی');
+   if(!red&&!iss){const i=h.indexOf('ابطال');throw new Error(T('قیمت در صفحه پیدا نشد (طول متن ','Price not found (text length ')+h.length+')'+(i>=0?' …'+h.slice(Math.max(0,i-40),i+80):''))}
+   tzNav=red||iss;
+   o.innerHTML='<div class="card" style="border-right:4px solid #22c55e"><b>'+T('قیمت رسمی صندوق ','Official fund price ')+'('+name+')</b>'+table([T('مورد','Item'),T('ریال','Rial')],[[T('قیمت ابطال','Redemption price'),red?fa(red):'—'],[T('قیمت صدور','Issue price'),iss?fa(iss):'—'],[T('ارزش خالص دارایی','Net assets'),nav?fa(nav):'—']])+'<p>'+new Date().toLocaleTimeString('fa-IR')+'</p></div>';
+   if(tzhShow.last)tzhShow(...tzhShow.last);
+   return;
+  }catch(e){diag.push(name+': '+e.message)}
+ }
+ o.innerHTML='<p>'+T('قیمت رسمی صندوق از سایت‌ها خوانده نشد:','Could not read the official price:')+'<br>'+diag.map(esc).join('<br>')+'</p>';
 }
 
 huntUI();markets();$('p3').querySelector('h2').insertAdjacentHTML('afterend','<div class="card" id="mc"></div>');macroChart(240);setInterval(macroLive,30000);portfolio();tzmRender();tzmCheck();setInterval(tzmCheck,300000);tab(1);showSuggest();ticker();setInterval(ticker,20000);
