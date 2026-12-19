@@ -1136,7 +1136,7 @@ function tzmRender(){
  const inc=R.income.map(q=>q[1]),it=inc.reduce((a,v)=>a+v,0);
  const dir=v=>'<span dir="ltr" style="color:'+(v>=0?'#4ade80':'#f87171')+'">'+(v>0?'+':'')+bt(v)+'</span>';
  b.innerHTML='<div class="card"><h2>'+T('صندوق تضمین اصل سرمایه مفید','Mofid capital-guarantee fund')+'</h2>'+
- '<div id="tza"></div><div id="tzs2"></div>'+
+ '<p>'+T('صندوق: ','Fund: ')+'<select id="tzf" onchange="tzfChange(this.value)">'+FUNDS_SEL.map(f=>'<option value="'+f.id+'"'+(f.id===fsel().id?' selected':'')+'>'+f.n+'</option>').join('')+'</select><br>'+T('آدرس صفحهٔ قیمت (اختیاری): ','Price page URL (optional): ')+'<input id="tzurl" value="'+esc(localStorage.getItem('tzurl_'+fsel().id)||'')+'" placeholder="'+esc(fsel().urls[0])+'" style="width:95%"> <button onclick="tzfUrl()">'+T('ذخیره و بررسی','Save and check')+'</button></p><div id="tza"></div><div id="tzs2"></div>'+
  '<h2>'+T('دارایی من در صندوق','My holding in the fund')+'</h2><p>'+T('تعداد واحد ','Units ')+'<input id="tzu" value="'+HOLD().u+'" style="width:110px"> '+T('هزینهٔ کل خرید (ریال) ','Total cost (rial) ')+'<input id="tzc" value="'+HOLD().c+'" style="width:150px"> '+T('قیمت هر واحد (اختیاری) ','Unit price (optional) ')+'<input id="tzp" value="'+(HOLD().p||'')+'" style="width:100px"> <button onclick="tzhSave()">'+T('ثبت','Save')+'</button></p><div id="tzh"></div>'+
  '<p>'+T('نماد برای پایش قیمت: ','Symbol to monitor: ')+'<input id="tzs" value="'+esc(localStorage.getItem('tzsym')||'تضمین')+'" style="width:110px"> <button onclick="localStorage.setItem(\'tzsym\',$(\'tzs\').value);tzmCheck()">'+T('بررسی الان','Check now')+'</button></p>'+
  '<p>'+T('هشدار فقط وقتی کار می‌کند که برنامه باز باشد (هر ۵ دقیقه). وقتی بسته است اعلانی نمی‌رسد.','Alerts only run while the app is open (every 5 minutes). Nothing is sent when it is closed.')+'</p>'+
@@ -1168,7 +1168,7 @@ async function tzmCheck(){
   const s=found.find(v=>norm(v.lVal18AFC||'')===wanted)
       ||found.find(v=>norm(v.lVal30||'')===wanted)
       ||found.find(v=>norm(v.lVal18AFC||'').includes(wanted));
-  if(!s)throw new Error(T('نماد پیدا نشد؛ نماد دقیق صندوق را بررسی کنید','Symbol not found; check the exact fund symbol'));
+  if(!s)throw new Error(T('این صندوق با این نماد در بورس پیدا نشد (اگر در بورس معامله نمی‌شود طبیعی است؛ قیمت رسمی بالا از سایت‌ها خوانده می‌شود)','Not found on the exchange under this symbol (normal if the fund does not trade there; the official price above comes from the websites)'));
   const raw=await history(s.insCode,0);
   if(!raw.length)throw new Error(T('سابقهٔ قیمت صندوق از TSETMC خالی برگشت؛ بعداً دوباره بررسی کنید','TSETMC returned no price history; try again later'));
   const d=adj(raw),L=d.length,t=raw[raw.length-1];
@@ -1325,12 +1325,22 @@ async function tzmPerf(d){
  }catch(e){}
 }
 
-const HOLD=()=>{try{const h=JSON.parse(localStorage.getItem('tzh'));if(h&&h.u>0)return h}catch(e){}return {u:13126,c:999904642,p:78360}};
+const FUNDS_SEL=[
+ {id:'tazmin',n:'تضمین مفید',urls:['https://databourse.ir/funds/12021','https://www.emofid.com/funds/tazmin/','https://tazmin.mofidfund.com/']},
+ {id:'pishro',n:'پیشرو',urls:['https://www.emofid.com/funds/pishro/']},
+ {id:'pishtaz',n:'پیشتاز',urls:['https://www.emofid.com/funds/pishtaz/']},
+ {id:'omid',n:'امید توسعه',urls:['https://www.emofid.com/funds/omid/']},
+ {id:'atie',n:'اتیه',urls:['https://www.emofid.com/funds/atie/']}];
+const fsel=()=>{const id=localStorage.getItem('tzfsel')||'tazmin';return FUNDS_SEL.find(f=>f.id===id)||FUNDS_SEL[0]};
+const hkey=()=>fsel().id==='tazmin'?'tzh':'tzh_'+fsel().id;
+const HOLD=()=>{try{const h=JSON.parse(localStorage.getItem(hkey()));if(h&&h.u>0)return h}catch(e){}return fsel().id==='tazmin'?{u:13126,c:999904642,p:78360}:{u:0,c:0,p:0}};
+function tzfChange(id){localStorage.setItem('tzfsel',id);tzNav=null;tzhShow.last=null;tzmRender();tzhShow();tzmCheck()}
+function tzfUrl(){const f=fsel();localStorage.setItem('tzurl_'+f.id,$('tzurl').value.trim());tzNav=null;tzmSiteShow()}
 function tzhSave(){
  const n=v=>Number(en(v).replace(/[,٬\s]/g,'')),o=$('tzh');
  const u=n($('tzu').value),c=n($('tzc').value),p=n($('tzp').value)||0;
  if(!(u>0)||!(c>=0)){if(o)o.textContent=T('عدد معتبر وارد کنید','Enter valid numbers');return}
- localStorage.setItem('tzh',JSON.stringify({u,c,p}));
+ localStorage.setItem(hkey(),JSON.stringify({u,c,p}));
  tzhShow();
  if(o)o.insertAdjacentHTML('afterbegin','<p>✔ '+T('ثبت شد','Saved')+'</p>');
  tzmCheck();
@@ -1339,6 +1349,7 @@ function tzhShow(price,prev){
  const o=$('tzh');if(!o)return;
  if(price==null&&tzhShow.last){price=tzhShow.last[0];prev=tzhShow.last[1]}else if(price!=null)tzhShow.last=[price,prev];
  const h=HOLD(),unit=tzNav||price||h.p||null,src=tzNav?T('قیمت ابطال سایت','site redemption price'):price?T('قیمت بازار','market price'):T('قیمتی که خودتان وارد کردید','the price you entered');
+ if(!(h.u>0)){o.innerHTML='<p>'+T('دارایی این صندوق ثبت نشده؛ بالا تعداد واحد و هزینهٔ کل را وارد کنید.','No holding saved for this fund; enter units and total cost above.')+'</p>';return}
  const rows=[[T('تعداد واحد','Units'),fa(h.u)],[T('هزینهٔ کل خرید (ریال)','Total cost (rial)'),fa(h.c)],[T('میانگین قیمت خرید','Average buy price'),fa(h.c/h.u)]];
  if(unit){const val=h.u*unit,pl=val-h.c;rows.push([T('ارزش فعلی (ریال) — ','Current value (rial) — ')+src,fa(val)],[T('سود و زیان کل (ریال)','Total profit/loss (rial)'),fa(pl)+' ('+pf(h.c?pl/h.c*100:null)+')']);if(price&&prev)rows.push([T('تغییر امروز (ریال)','Change today (rial)'),fa(h.u*(price-prev))+' ('+pf((price/prev-1)*100)+')'])}
  else rows.push([T('ارزش فعلی','Current value'),T('قیمت در دسترس نیست؛ قیمت واحد را بالا وارد کنید','Price unavailable; enter the unit price above')]);
@@ -1352,7 +1363,8 @@ async function pageText(url){
 async function tzmSiteShow(){
  const o=$('tzs2');if(!o)return;
  const diag=[],dg=t=>t.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٬،]/g,',');
- for(const [name,url] of [['databourse.ir','https://databourse.ir/funds/12021'],['emofid.com','https://www.emofid.com/funds/tazmin/'],[T('سایت مفید','Mofid site'),'https://tazmin.mofidfund.com/'],['Rahavard365','https://rahavard365.com/asset/21193']]){
+ const f0=fsel(),own=localStorage.getItem('tzurl_'+f0.id),srcs=(own?[own]:[]).concat(f0.urls).map(u=>[u.replace(/^https?:\/\/(www\.)?/,'').split('/')[0],u]);
+ for(const [name,url] of srcs){
   try{
    const raw=await pageText(url),h=dg(stripT(raw)),f=k=>{const m=new RegExp(k+'[^\\d]{0,60}([\\d,]{4,})').exec(h);return m?numT(m[1]):null};
    let red=f('ابطال'),iss=f('صدور'),nav=f('ارزش\\s*(?:کل|خالص)\\s*دارایی(?:\\s*ها)?(?:\\s*\\(ریال\\))?');
@@ -1360,10 +1372,10 @@ async function tzmSiteShow(){
    if(!red&&!iss){
     const kv=[...raw.matchAll(/"([A-Za-z_]*(?:nav|price|redemp|issue|cancel)[A-Za-z_]*)"\s*:\s*"?([\d.]{4,})/gi)].slice(0,10).map(m=>m[1]+'='+m[2]);
     const i=h.indexOf('ابطال');
-    throw new Error(T('قیمت در متن صفحه پیدا نشد (طول متن ','Price not found in the page text (length ')+h.length+')'+(i>=0?' …'+h.slice(Math.max(0,i-40),i+80):'')+(kv.length?' | '+T('مقدارهای پیداشده در صفحه: ','Values found in the page: ')+kv.join('، '):''));
+    throw new Error(T('قیمت در متن صفحه پیدا نشد (طول متن ','Price not found in the page text (length ')+h.length+')'+(i>=0?' …'+h.slice(Math.max(0,i-40),i+80):'')+(h.length<400?' | '+T('متن صفحه: ','Page text: ')+h:'')+(kv.length?' | '+T('مقدارهای پیداشده در صفحه: ','Values found in the page: ')+kv.join('، '):''));
    }
    tzNav=red||iss;
-   o.innerHTML='<div class="card" style="border-right:4px solid #22c55e"><b>'+T('قیمت رسمی صندوق ','Official fund price ')+'('+name+')</b>'+table([T('مورد','Item'),T('ریال','Rial')],[[T('قیمت ابطال','Redemption price'),red?fa(red):'—'],[T('قیمت صدور','Issue price'),iss?fa(iss):'—'],[T('ارزش خالص دارایی','Net assets'),nav?fa(nav):'—']].concat(rets.map(q=>[T('بازدهی ','Return ')+q[0],q[1]])))+'<p>'+(upd?T('آخرین به‌روزرسانی سایت: ','Site last updated: ')+upd[1]+' — ':'')+new Date().toLocaleTimeString('fa-IR')+'</p></div>';
+   o.innerHTML='<div class="card" style="border-right:4px solid #22c55e"><b>'+f0.n+' — '+T('قیمت رسمی ','Official price ')+'('+name+')</b>'+table([T('مورد','Item'),T('ریال','Rial')],[[T('قیمت ابطال','Redemption price'),red?fa(red):'—'],[T('قیمت صدور','Issue price'),iss?fa(iss):'—'],[T('ارزش خالص دارایی','Net assets'),nav?fa(nav):'—']].concat(rets.map(q=>[T('بازدهی ','Return ')+q[0],q[1]])))+'<p>'+(upd?T('آخرین به‌روزرسانی سایت: ','Site last updated: ')+upd[1]+' — ':'')+new Date().toLocaleTimeString('fa-IR')+'</p></div>';
    tzhShow();
    return;
   }catch(e){diag.push(name+': '+e.message)}
