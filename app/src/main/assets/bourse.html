@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org https://api.tgju.org https://www.tgju.org https://tazmin.mofidfund.com https://rahavard365.com https://www.emofid.com https://emofid.com https://databourse.ir; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org https://api.tgju.org https://www.tgju.org https://tazmin.mofidfund.com https://rahavard365.com https://www.emofid.com https://emofid.com https://databourse.ir https://www.rade.ir https://rade.ir https://isignal.ir; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -430,7 +430,7 @@ async function canslim(names,target='cs'){
  $(target).appendChild(note);
  return out;
 }
-function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com|moj3\.ir|mofidfund\.com|rahavard365\.com|emofid\.com|databourse\.ir)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
+function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com|moj3\.ir|mofidfund\.com|rahavard365\.com|emofid\.com|databourse\.ir|rade\.ir|isignal\.ir)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
 const en=t=>String(t).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/ي/g,'ی').replace(/ك/g,'ک');
 
 function period(title){
@@ -1326,7 +1326,7 @@ async function tzmPerf(d){
 }
 
 const FUNDS_SEL=[
- {id:'tazmin',n:'تضمین مفید',urls:['https://databourse.ir/funds/12021','https://www.emofid.com/funds/tazmin/','https://tazmin.mofidfund.com/']},
+ {id:'tazmin',n:'تضمین مفید',urls:['https://www.rade.ir/investment-fund/699141-%D8%AA%D8%B6%D9%85%DB%8C%D9%86-%D8%A7%D8%B5%D9%84-%D8%B3%D8%B1%D9%85%D8%A7%DB%8C%D9%87-%D9%85%D9%81%DB%8C%D8%AF/','https://isignal.ir/fund/%D8%AA%D8%B6%D9%85%DB%8C%D9%86-%D8%A7%D8%B5%D9%84-%D8%B3%D8%B1%D9%85%D8%A7%DB%8C%D9%87-%D9%85%D9%81%DB%8C%D8%AF/','https://databourse.ir/funds/12021','https://www.emofid.com/funds/tazmin/','https://tazmin.mofidfund.com/']},
  {id:'pishro',n:'پیشرو',urls:['https://www.emofid.com/funds/pishro/']},
  {id:'pishtaz',n:'پیشتاز',urls:['https://www.emofid.com/funds/pishtaz/']},
  {id:'omid',n:'امید توسعه',urls:['https://www.emofid.com/funds/omid/']},
@@ -1367,15 +1367,17 @@ async function tzmSiteShow(){
  for(const [name,url] of srcs){
   try{
    const raw=await pageText(url),h=dg(stripT(raw)),f=k=>{const m=new RegExp(k+'[^\\d]{0,60}([\\d,]{4,})').exec(h);return m?numT(m[1]):null};
+   if(/TSETMC/.test(h)&&/enable JavaScript/i.test(h))throw new Error(T('برنامهٔ اندروید این سایت را مجاز نمی‌داند؛ به‌جای سایت، پاسخ TSETMC آمد','The Android app does not allow this site; TSETMC answered instead'));
+   const st=f('قیمت\\s*آماری');
    let red=f('ابطال'),iss=f('صدور'),nav=f('ارزش\\s*(?:کل|خالص)\\s*دارایی(?:\\s*ها)?(?:\\s*\\(ریال\\))?');
    const upd=/آخرین\s*بروز\s*رسانی[\s:]*(\d{4}-\d{2}-\d{2})/.exec(h),rets=[['سود یک روزه',T('۱ روز','1 day')],['سود یک هفته',T('۱ هفته','1 week')],['سود یک ماهه',T('۱ ماه','1 month')],['سود سه ماهه',T('۳ ماه','3 months')],['سود شش ماهه',T('۶ ماه','6 months')],['سود یک ساله',T('۱ سال','1 year')]].map(q=>{const m=new RegExp(q[0]+'[\\s:]*(-?[\\d.]+)\\s*%').exec(h);return m?[q[1],pf(Number(m[1]))]:null}).filter(Boolean);
-   if(!red&&!iss){
+   if(!red&&!iss&&!st){
     const kv=[...raw.matchAll(/"([A-Za-z_]*(?:nav|price|redemp|issue|cancel)[A-Za-z_]*)"\s*:\s*"?([\d.]{4,})/gi)].slice(0,10).map(m=>m[1]+'='+m[2]);
     const i=h.indexOf('ابطال');
     throw new Error(T('قیمت در متن صفحه پیدا نشد (طول متن ','Price not found in the page text (length ')+h.length+')'+(i>=0?' …'+h.slice(Math.max(0,i-40),i+80):'')+(h.length<400?' | '+T('متن صفحه: ','Page text: ')+h:'')+(kv.length?' | '+T('مقدارهای پیداشده در صفحه: ','Values found in the page: ')+kv.join('، '):''));
    }
-   tzNav=red||iss;
-   o.innerHTML='<div class="card" style="border-right:4px solid #22c55e"><b>'+f0.n+' — '+T('قیمت رسمی ','Official price ')+'('+name+')</b>'+table([T('مورد','Item'),T('ریال','Rial')],[[T('قیمت ابطال','Redemption price'),red?fa(red):'—'],[T('قیمت صدور','Issue price'),iss?fa(iss):'—'],[T('ارزش خالص دارایی','Net assets'),nav?fa(nav):'—']].concat(rets.map(q=>[T('بازدهی ','Return ')+q[0],q[1]])))+'<p>'+(upd?T('آخرین به‌روزرسانی سایت: ','Site last updated: ')+upd[1]+' — ':'')+new Date().toLocaleTimeString('fa-IR')+'</p></div>';
+   tzNav=red||iss||st;
+   o.innerHTML='<div class="card" style="border-right:4px solid #22c55e"><b>'+f0.n+' — '+T('قیمت رسمی ','Official price ')+'('+name+')</b>'+table([T('مورد','Item'),T('ریال','Rial')],[[T('قیمت ابطال','Redemption price'),red?fa(red):'—'],[T('قیمت صدور','Issue price'),iss?fa(iss):'—'],[T('قیمت آماری','Statistical price'),st?fa(st):'—'],[T('ارزش خالص دارایی','Net assets'),nav?fa(nav):'—']].concat(rets.map(q=>[T('بازدهی ','Return ')+q[0],q[1]])))+'<p>'+(upd?T('آخرین به‌روزرسانی سایت: ','Site last updated: ')+upd[1]+' — ':'')+new Date().toLocaleTimeString('fa-IR')+'</p></div>';
    tzhShow();
    return;
   }catch(e){diag.push(name+': '+e.message)}
