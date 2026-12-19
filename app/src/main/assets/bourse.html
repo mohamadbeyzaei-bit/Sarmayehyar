@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org https://api.tgju.org https://www.tgju.org https://tazmin.mofidfund.com https://rahavard365.com https://www.emofid.com https://emofid.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.gold-api.com https://call1.tgju.org https://api.tgju.org https://www.tgju.org https://tazmin.mofidfund.com https://rahavard365.com https://www.emofid.com https://emofid.com https://databourse.ir; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -430,7 +430,7 @@ async function canslim(names,target='cs'){
  $(target).appendChild(note);
  return out;
 }
-function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com|moj3\.ir|mofidfund\.com|rahavard365\.com|emofid\.com)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
+function getRaw(path){if(/^[a-z]+:/i.test(path)&&!/^https:\/\/([a-z0-9-]+\.)*(codal\.ir|tgju\.org|gold-api\.com|moj3\.ir|mofidfund\.com|rahavard365\.com|emofid\.com|databourse\.ir)\//i.test(path))return Promise.reject(new Error('blocked address'));return new Promise((ok,no)=>{const id=++n;wait[id]={ok,no,raw:true};setTimeout(()=>{if(wait[id]){delete wait[id];no(new Error('پاسخی نرسید'))}},25000);Android.get(path,id)})}
 const en=t=>String(t).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/ي/g,'ی').replace(/ك/g,'ک');
 
 function period(title){
@@ -1352,17 +1352,18 @@ async function pageText(url){
 async function tzmSiteShow(){
  const o=$('tzs2');if(!o)return;
  const diag=[],dg=t=>t.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٬،]/g,',');
- for(const [name,url] of [['emofid.com','https://www.emofid.com/funds/tazmin/'],[T('سایت مفید','Mofid site'),'https://tazmin.mofidfund.com/'],['Rahavard365','https://rahavard365.com/asset/21193']]){
+ for(const [name,url] of [['databourse.ir','https://databourse.ir/funds/12021'],['emofid.com','https://www.emofid.com/funds/tazmin/'],[T('سایت مفید','Mofid site'),'https://tazmin.mofidfund.com/'],['Rahavard365','https://rahavard365.com/asset/21193']]){
   try{
    const raw=await pageText(url),h=dg(stripT(raw)),f=k=>{const m=new RegExp(k+'[^\\d]{0,60}([\\d,]{4,})').exec(h);return m?numT(m[1]):null};
-   let red=f('ابطال'),iss=f('صدور'),nav=f('ارزش\\s*خالص\\s*دارایی');
+   let red=f('ابطال'),iss=f('صدور'),nav=f('ارزش\\s*(?:کل|خالص)\\s*دارایی(?:\\s*ها)?(?:\\s*\\(ریال\\))?');
+   const upd=/آخرین\s*بروز\s*رسانی[\s:]*(\d{4}-\d{2}-\d{2})/.exec(h),rets=[['سود یک روزه',T('۱ روز','1 day')],['سود یک هفته',T('۱ هفته','1 week')],['سود یک ماهه',T('۱ ماه','1 month')],['سود سه ماهه',T('۳ ماه','3 months')],['سود شش ماهه',T('۶ ماه','6 months')],['سود یک ساله',T('۱ سال','1 year')]].map(q=>{const m=new RegExp(q[0]+'[\\s:]*(-?[\\d.]+)\\s*%').exec(h);return m?[q[1],pf(Number(m[1]))]:null}).filter(Boolean);
    if(!red&&!iss){
     const kv=[...raw.matchAll(/"([A-Za-z_]*(?:nav|price|redemp|issue|cancel)[A-Za-z_]*)"\s*:\s*"?([\d.]{4,})/gi)].slice(0,10).map(m=>m[1]+'='+m[2]);
     const i=h.indexOf('ابطال');
     throw new Error(T('قیمت در متن صفحه پیدا نشد (طول متن ','Price not found in the page text (length ')+h.length+')'+(i>=0?' …'+h.slice(Math.max(0,i-40),i+80):'')+(kv.length?' | '+T('مقدارهای پیداشده در صفحه: ','Values found in the page: ')+kv.join('، '):''));
    }
    tzNav=red||iss;
-   o.innerHTML='<div class="card" style="border-right:4px solid #22c55e"><b>'+T('قیمت رسمی صندوق ','Official fund price ')+'('+name+')</b>'+table([T('مورد','Item'),T('ریال','Rial')],[[T('قیمت ابطال','Redemption price'),red?fa(red):'—'],[T('قیمت صدور','Issue price'),iss?fa(iss):'—'],[T('ارزش خالص دارایی','Net assets'),nav?fa(nav):'—']])+'<p>'+new Date().toLocaleTimeString('fa-IR')+'</p></div>';
+   o.innerHTML='<div class="card" style="border-right:4px solid #22c55e"><b>'+T('قیمت رسمی صندوق ','Official fund price ')+'('+name+')</b>'+table([T('مورد','Item'),T('ریال','Rial')],[[T('قیمت ابطال','Redemption price'),red?fa(red):'—'],[T('قیمت صدور','Issue price'),iss?fa(iss):'—'],[T('ارزش خالص دارایی','Net assets'),nav?fa(nav):'—']].concat(rets.map(q=>[T('بازدهی ','Return ')+q[0],q[1]])))+'<p>'+(upd?T('آخرین به‌روزرسانی سایت: ','Site last updated: ')+upd[1]+' — ':'')+new Date().toLocaleTimeString('fa-IR')+'</p></div>';
    tzhShow();
    return;
   }catch(e){diag.push(name+': '+e.message)}
