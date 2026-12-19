@@ -15,6 +15,21 @@ public class MainActivity extends Activity {
     private WebView web;
     private String agent;
 
+    // سایت‌هایی که برنامه اجازه دارد مستقیم بخواند؛ بقیهٔ مسیرها به API بورس می‌روند
+    private static final String[] HOSTS = {
+        "tgju.org", "codal.ir", "emofid.com", "mofidfund.com", "databourse.ir",
+        "rade.ir", "isignal.ir", "rahavard365.com", "gold-api.com", "moj3.ir"
+    };
+
+    private boolean allowed(String path) {
+        if (!path.startsWith("https://")) return false;
+        try {
+            String h = new URL(path).getHost();
+            for (String d : HOSTS) if (h.equals(d) || h.endsWith("." + d)) return true;
+        } catch (Exception e) { }
+        return false;
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -37,65 +52,24 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String body = "";
             try {
-                HttpURLConnection c = (HttpURLConnection)
-                        new URL("https://cdn.tsetmc.com/api/" + path).openConnection();
+                String url = allowed(path) ? path : "https://cdn.tsetmc.com/api/" + path;
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setRequestProperty("User-Agent", agent);
-                c.setRequestProperty("Accept", "application/json");
-                c.setRequestProperty("Origin", "https://www.tsetmc.com");
-                c.setRequestProperty("Referer", "https://www.tsetmc.com/");
+                c.setRequestProperty("Accept", "application/json, text/plain, text/html, */*");
+                c.setRequestProperty("Accept-Language", "fa,en;q=0.8");
+                c.setInstanceFollowRedirects(true);
                 c.setConnectTimeout(15000);
-                c.setReadTimeout(20000);
+                c.setReadTimeout(30000);
                 int code = c.getResponseCode();
-                java.io.InputStream stream = code >= 200 && code < 400 ? c.getInputStream() : c.getErrorStream();
-                if (stream != null) {
-                    try (Scanner s = new Scanner(stream, "UTF-8")) {
-                        body = s.useDelimiter("\\A").hasNext() ? s.next() : "";
-                    }
-                }
-                c.disconnect();
-                if (code < 200 || code >= 400) {
-                    show("خطای سرویس بورس: " + code);
-                    if (body.isEmpty()) body = "{\"error\":\"HTTP " + code + "\"}";
+                if (code != 200) show("کد خطا: " + code);
+                try (Scanner s = new Scanner(c.getInputStream(), "UTF-8")) {
+                    body = s.useDelimiter("\\A").next();
                 }
             } catch (Exception e) {
-                body = "{\"error\":" + JSONObject.quote(e.toString()) + "}";
-                show("خطا در اتصال بورس: " + e.getMessage());
+                show("خطا: " + e);
             }
             String js = "done(" + id + "," + JSONObject.quote(body) + ")";
             runOnUiThread(() -> web.evaluateJavascript(js, null));
-        }).start();
-    }
-
-    @JavascriptInterface
-    public void getCodal(String address, int id) {
-        new Thread(() -> {
-            String body = "";
-            int code = 0;
-            try {
-                URL target = new URL(address);
-                String host = target.getHost().toLowerCase();
-                if (!host.equals("search.codal.ir") && !host.equals("www.codal.ir") && !host.equals("codal.ir")) {
-                    throw new IllegalArgumentException("دامنه نامعتبر");
-                }
-                HttpURLConnection c = (HttpURLConnection) target.openConnection();
-                c.setRequestProperty("User-Agent", agent);
-                c.setRequestProperty("Accept", "application/json, text/html, */*");
-                c.setConnectTimeout(20000);
-                c.setReadTimeout(30000);
-                code = c.getResponseCode();
-                java.io.InputStream stream = code >= 200 && code < 400 ? c.getInputStream() : c.getErrorStream();
-                if (stream != null) {
-                    try (Scanner s = new Scanner(stream, "UTF-8")) {
-                        body = s.useDelimiter("\\A").hasNext() ? s.next() : "";
-                    }
-                }
-                c.disconnect();
-                if (code < 200 || code >= 400) body = "{\"http_error\":" + code + ",\"body\":" + JSONObject.quote(body) + "}";
-            } catch (Exception e) {
-                body = "{\"error\":" + JSONObject.quote(e.toString()) + "}";
-            }
-            final String result = body;
-            runOnUiThread(() -> web.evaluateJavascript("doneCodal(" + id + "," + JSONObject.quote(result) + ")", null));
         }).start();
     }
 
